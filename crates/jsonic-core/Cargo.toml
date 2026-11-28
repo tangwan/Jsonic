@@ -1,0 +1,16 @@
+[package]
+name = "jsonic-core"
+description = "Jsonic 核心库:只读 JSON 结构扫描、按需分页索引、流式格式化与搜索"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+memchr = { version = "2", default-features = false }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"] }
+
+[dev-dependencies]
+serde_json = "1"
+libc = "0.2"
+memmap2 = "0.9"

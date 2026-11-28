@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config.json",
+  "productName": "Jsonic",
+  "version": "0.1.0",
+  "identifier": "com.tangwan.jsonic",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Jsonic",
+        "width": 1240,
+        "height": 800,
+        "minWidth": 860,
+        "minHeight": 520
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.icns", "icons/icon.ico", "icons/icon.png"]
+  }
+}

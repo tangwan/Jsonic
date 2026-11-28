@@ -1,0 +1,13 @@
+[package]
+name = "jsonic-net"
+description = "Jsonic 网络层:解析 curl 命令、执行 HTTP 请求并把响应体流式写入文件"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# 只带 rustls,不带默认的 TLS 实现,减小体积;响应体支持 gzip 解压
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip"] }
+shlex = "1"

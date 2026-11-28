@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="title desc">
+  <title id="title">Jsonic 为什么省内存:三个步骤</title>
+  <desc id="desc">原文留在磁盘上不读进内存;展开时才扫描,子容器一打开就拿到位置;界面每次只取一页 200 行。</desc>
+
+  <rect width="1200" height="330" rx="24" fill="#1B1F26"/>
+
+  <!-- 步骤一 -->
+  <g id="step-1" transform="translate(48 0)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect y="56" width="336" height="226" rx="14" fill="#14171C" stroke="#2A303A" stroke-width="1.5"/>
+    <text x="20" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#FF8B66">01</text>
+    <text x="20" y="128" font-size="24" font-weight="700" fill="#E6E9EF">原文留在磁盘</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18">
+      <rect x="20" y="150" width="96" height="52" rx="8" fill="#272C35"/>
+      <text x="68" y="182" text-anchor="middle" fill="#E6E9EF">2 GB</text>
+      <path d="M128 176 H196" stroke="#8B94A7" stroke-width="2" stroke-dasharray="6 6"/>
+      <path d="M188 170 L196 176 L188 182" fill="none" stroke="#8B94A7" stroke-width="2"/>
+      <text x="162" y="164" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="17" fill="#8B94A7">映射</text>
+      <rect x="204" y="150" width="112" height="52" rx="8" fill="none" stroke="#FF8B66" stroke-width="2"/>
+      <text x="260" y="182" text-anchor="middle" fill="#FF8B66">内存</text>
+    </g>
+    <text x="20" y="246" font-size="19" fill="#8B94A7">不整块读进内存</text>
+    <text x="20" y="270" font-size="19" fill="#8B94A7">由系统按需映射</text>
+  </g>
+  <path d="M400 155 L414 169 L400 183" fill="none" stroke="#8B94A7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 步骤二 -->
+  <g id="step-2" transform="translate(432 0)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect y="56" width="336" height="226" rx="14" fill="#14171C" stroke="#2A303A" stroke-width="1.5"/>
+    <text x="20" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#FF8B66">02</text>
+    <text x="20" y="128" font-size="24" font-weight="700" fill="#E6E9EF">展开才扫描</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">
+      <text x="20" y="176"><tspan fill="#8B94A7">∨ </tspan><tspan fill="#FF8B66">{</tspan></text>
+      <text x="44" y="202"><tspan fill="#8AB4F8">data</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">{</tspan></text>
+      <text x="68" y="228"><tspan fill="#8AB4F8">list</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">[</tspan></text>
+      <!-- 高亮:读到开括号就能继续往里走,后面的内容还没碰 -->
+      <rect x="150" y="212" width="166" height="24" rx="5" fill="#272C35"/>
+      <text x="158" y="230" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="17" fill="#8B94A7">后面的内容还没读</text>
+    </g>
+    <text x="20" y="262" font-size="19" fill="#8B94A7">子容器一打开就拿到位置</text>
+  </g>
+  <path d="M784 155 L798 169 L784 183" fill="none" stroke="#8B94A7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 步骤三 -->
+  <g id="step-3" transform="translate(816 0)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect y="56" width="336" height="226" rx="14" fill="#14171C" stroke="#2A303A" stroke-width="1.5"/>
+    <text x="20" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#FF8B66">03</text>
+    <text x="20" y="128" font-size="24" font-weight="700" fill="#E6E9EF">界面只拿看得见的</text>
+    <!-- 左:整份内容的一长列;右:视窗里只渲染其中几行 -->
+    <rect x="20" y="148" width="110" height="76" rx="8" fill="#272C35"/>
+    <path d="M32 160 H118 M32 172 H118 M32 184 H118 M32 196 H118 M32 208 H118 M32 220 H118" stroke="#3A4150" stroke-width="6" stroke-linecap="round"/>
+    <path d="M146 186 H178" stroke="#8B94A7" stroke-width="2" stroke-dasharray="6 6"/>
+    <rect x="188" y="160" width="128" height="52" rx="8" fill="none" stroke="#FF8B66" stroke-width="2"/>
+    <path d="M200 174 H304 M200 186 H280 M200 198 H296" stroke="#E6E9EF" stroke-width="6" stroke-linecap="round"/>
+    <text x="20" y="246" font-size="19" fill="#8B94A7">每次只取一页 200 行</text>
+    <text x="20" y="270" font-size="19" fill="#8B94A7">只渲染可视区域的几十行</text>
+  </g>
+</svg>

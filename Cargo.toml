@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/jsonic-core", "crates/jsonic-net", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["tangwan"]
+license = "Apache-2.0"
+
+# 发布构建:体积优先;只有扫描器所在的核心库按速度优化,避免为了小而拖慢热路径
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package.jsonic-core]
+opt-level = 3

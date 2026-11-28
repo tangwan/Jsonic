@@ -1,0 +1,92 @@
+/* Jsonic 界面样式:深浅两套主题用 CSS 变量切换 @author tangwan created on 2026-11-28 */
+:root {
+  --bg: #1e222a; --panel: #272c35; --line: #3a4150; --fg: #e6e9ef; --dim: #8b94a7;
+  --acc: #ff8b66; --ok: #5ec26a; --err: #e5534b; --key: #8ab4f8; --num: #d19a66; --bool: #c678dd;
+  --str: #98c379; --hit: #5a4a1a; --cur: var(--acc);
+}
+:root.light {
+  --bg: #f7f8fa; --panel: #ffffff; --line: #dfe1e5; --fg: #1f2329; --dim: #6c727e;
+  --key: #3574f0; --str: #0a8a3a; --num: #9a5b00; --bool: #7c3aed; --hit: #fff1c2;
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body { font: 13px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--fg); }
+button, select, input, textarea { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+button { padding: 3px 12px; cursor: pointer; }
+button:hover { border-color: var(--acc); }
+button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+input[type='checkbox'] { accent-color: var(--acc); }
+.app { height: 100%; display: flex; }
+
+/* 左侧:分组与保存的请求 */
+.side { width: 230px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); min-height: 0; }
+.side h4 { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+#sideList { flex: 1; overflow: auto; }
+.sgroup { display: flex; gap: 4px; align-items: center; border-top: 1px solid var(--line); padding: 5px 8px; cursor: pointer; color: var(--dim); font-weight: 600; }
+.sgroup:first-child { border-top: 0; }
+.sgroup .nm { flex: 1; }
+.x { color: var(--dim); cursor: pointer; }
+.x:hover { color: var(--err); }
+.sadd { padding: 6px 10px; color: var(--dim); cursor: pointer; }
+.sadd:hover { color: var(--acc); }
+.sitem { display: flex; gap: 6px; align-items: center; padding: 3px 8px 3px 12px; cursor: pointer; }
+.sitem:hover { background: var(--bg); }
+.sitem.on { background: var(--bg); color: var(--acc); }
+.sitem .nm2 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mth { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--dim); letter-spacing: .5px; font-weight: 600; }
+.empty { padding: 10px 12px; color: var(--dim); }
+.sfoot { padding: 8px 10px; border-top: 1px solid var(--line); cursor: pointer; color: var(--dim); background: var(--bg); }
+.sfoot:hover, .sfoot.on { color: var(--fg); }
+
+/* 设置面板 */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.settings { display: none; position: absolute; left: 8px; bottom: 38px; z-index: 6; width: 250px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.settings.show { display: block; }
+.settings h5 { margin: 0 0 6px; font-size: 12px; color: var(--dim); }
+.settings .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+.settings .seg button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 4px 0; }
+.settings .seg button.on { background: var(--acc); color: #fff; }
+.swatches { display: flex; gap: 8px; }
+.sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.sw.on { border-color: var(--fg); }
+
+/* 标签页与工具栏 */
+.tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; flex: none; }
+.tab { padding: 6px 14px; cursor: pointer; border-right: 1px solid var(--line); display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.tab.on { background: var(--bg); color: var(--acc); }
+.bar { display: flex; gap: 6px; align-items: center; padding: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); flex: none; }
+.bar input:not([type]) { padding: 3px 8px; }
+.grow { flex: 1; min-width: 200px; }
+
+/* 内容区 */
+.split { flex: 1; display: flex; min-height: 0; }
+.split > * { min-width: 0; }
+/* 输入区与结果区之间的分割条 */
+.splitter { flex: none; width: 6px; margin: 0 -3px; cursor: col-resize; z-index: 3; background: transparent; }
+.splitter:hover, body.resizing .splitter { background: var(--acc); }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing textarea { pointer-events: none; }
+textarea { border: 0; resize: none; padding: 10px; outline: none; background: var(--bg); font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
+.pane { flex: 1; display: flex; flex-direction: column; position: relative; border-left: 1px solid var(--line); }
+.tree { flex: 1; min-height: 0; overflow: auto; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
+.row { white-space: pre; height: 22px; line-height: 22px; }
+.row:hover { background: var(--panel); }
+.row.hit > .rt { background: var(--hit); }
+.row.cur > .rt { background: var(--acc); color: #fff; }
+.k { color: var(--key); } .s { color: var(--str); } .n { color: var(--num); } .b { color: var(--bool); }
+.caret { display: inline-block; width: 14px; color: var(--dim); cursor: pointer; user-select: none; }
+.dim { color: var(--dim); }
+.notice { padding: 12px; color: var(--dim); }
+.notice.err { color: var(--err); }
+pre.raw { margin: 0; padding: 10px; white-space: pre-wrap; word-break: break-all; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
+.status { padding: 4px 10px; border-top: 1px solid var(--line); color: var(--dim); display: flex; gap:16px; flex: none; }
+.status .err { color: var(--err); } .status .okc { color: var(--ok); }
+
+/* 弹窗 */
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: none; align-items: center; justify-content: center; z-index: 10; }
+.modal.show { display: flex; }
+.modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; width: 340px; }
+.modal label { display: block; margin: 10px 0 4px; color: var(--dim); }
+.modal input, .modal select { width: 100%; padding: 4px 8px; }
+.modal .btns { text-align: right; margin-top: 16px; }
