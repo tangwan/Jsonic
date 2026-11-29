@@ -93,15 +93,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # merge-multiple:把各平台的附件解到同一个目录里,安装包不带子目录
       - name: 下载各平台的安装包
         uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: 检查安装包齐全
+      # 上传附件时会保留 target/release/bundle 下面的子目录(msi/、nsis/),
+      # 解压后安装包在 dist/msi、dist/nsis 里面,先都挪到 dist 根下
+      - name: 把安装包挪到同一层并检查齐全
         run: |
+          find dist -mindepth 2 -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' \) -exec mv -t dist/ {} +
           ls -la dist
           ls dist/*.dmg dist/*.msi dist/*.exe > /dev/null
 
