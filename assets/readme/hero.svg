@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
   <title id="title">Jsonic:低内存、低 CPU 的大 JSON 格式化工具</title>
-  <desc id="desc">左侧是项目名称和一句话定位;右侧是应用里真实的 JSON 树的样子,并注明 2 GB 的文件首屏只读 30 KB。</desc>
+  <desc id="desc">左侧是项目名称和一句话定位;右侧是应用里真实的 JSON 树的样子,用加减号方块展开和折叠,并注明 2 GB 的文件首屏只读 30 KB。</desc>
 
   <rect width="1200" height="360" rx="24" fill="#1B1F26"/>
 
@@ -14,19 +14,27 @@
     <text y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#8B94A7">展开哪里,才读哪里</text>
   </g>
 
-  <!-- 右侧:应用里 JSON 树的样子 -->
+  <!-- 右侧:应用里 JSON 树的样子(加减号方块 = 展开 / 折叠) -->
   <g id="project-proof" transform="translate(690 0)">
     <rect x="0" y="32" width="446" height="268" rx="14" fill="#14171C" stroke="#2A303A" stroke-width="1.5"/>
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" xml:space="preserve">
-      <text x="24" y="74"><tspan fill="#8B94A7">∨ </tspan><tspan fill="#FF8B66">{</tspan></text>
-      <text x="48" y="101"><tspan fill="#8AB4F8">code</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#D19A66">0</tspan><tspan fill="#E6E9EF">,</tspan></text>
-      <text x="48" y="128"><tspan fill="#8AB4F8">message</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#98C379">"操作成功"</tspan><tspan fill="#E6E9EF">,</tspan></text>
-      <text x="24" y="155"><tspan fill="#8B94A7">∨ </tspan><tspan fill="#8AB4F8">data</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">{</tspan></text>
-      <text x="72" y="182"><tspan fill="#8AB4F8">total</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#D19A66">13995001</tspan><tspan fill="#E6E9EF">,</tspan></text>
-      <text x="48" y="209"><tspan fill="#8B94A7">∨ </tspan><tspan fill="#8AB4F8">list</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">[</tspan></text>
-      <text x="72" y="236"><tspan fill="#8B94A7">∨ </tspan><tspan fill="#FF8B66">{</tspan></text>
-      <text x="120" y="263"><tspan fill="#8AB4F8">id</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#D19A66">1001</tspan><tspan fill="#E6E9EF">,</tspan></text>
-      <text x="120" y="290"><tspan fill="#8AB4F8">name</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#98C379">"订单_1001"</tspan><tspan fill="#E6E9EF">,</tspan></text>
+    <g id="tree" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" xml:space="preserve">
+      <!-- 减号方块:已展开 -->
+      <g id="box-minus" fill="#14171C" stroke="#8B94A7" stroke-width="1.5">
+        <rect x="16" y="56" width="18" height="18" rx="4"/><path d="M21 65h8"/>
+        <rect x="44" y="110" width="18" height="18" rx="4"/><path d="M49 119h8"/>
+      </g>
+      <!-- 加号方块:已折叠 -->
+      <g id="box-plus" fill="#14171C" stroke="#8B94A7" stroke-width="1.5">
+        <rect x="44" y="164" width="18" height="18" rx="4"/><path d="M49 173h8M53 169v8"/>
+      </g>
+      <text x="44" y="71" fill="#FF8B66">{</text>
+      <text x="72" y="98"><tspan fill="#8AB4F8">code</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#D19A66">0</tspan><tspan fill="#E6E9EF">,</tspan></text>
+      <text x="72" y="125"><tspan fill="#8AB4F8">message</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#98C379">"操作成功"</tspan><tspan fill="#E6E9EF">,</tspan></text>
+      <text x="72" y="152"><tspan fill="#8AB4F8">data</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">{</tspan></text>
+      <text x="100" y="179"><tspan fill="#8AB4F8">total</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#D19A66">13995001</tspan><tspan fill="#E6E9EF">,</tspan></text>
+      <text x="72" y="206"><tspan fill="#8AB4F8">list</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">[...]</tspan></text>
+      <text x="44" y="233" fill="#FF8B66">}</text>
+      <text x="16" y="260" fill="#FF8B66">}</text>
     </g>
     <text x="0" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#8B94A7">2 GB 的文件,首屏只读 <tspan fill="#E6E9EF">30 KB</tspan></text>
   </g>

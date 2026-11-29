@@ -70,16 +70,21 @@ body.resizing textarea { pointer-events: none; }
 textarea { border: 0; resize: none; padding: 10px; outline: none; background: var(--bg); font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
 .pane { flex: 1; display: flex; flex-direction: column; position: relative; border-left: 1px solid var(--line); }
 .tree { flex: 1; min-height: 0; overflow: auto; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
-.row { white-space: pre; height: 22px; line-height: 22px; }
+.row { white-space: pre; height: 22px; line-height: 22px; position: relative; }
 .row:hover { background: var(--panel); }
+.ver { color: var(--dim); font-size: 12px; line-height: 18px; }
+.gh { display: block; padding: 0; border: 0; background: none; color: var(--fg); cursor: pointer; }
+.gh:hover { color: var(--acc); }
 /* 节点上的复制按钮:鼠标在这一行停满 1 秒才出现,贴在这一行最右边 */
-.row { position: relative; }
 .cp { position: absolute; right: 8px; top: 1px; padding: 0 7px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--acc); font-size: 11px; line-height: 18px; font-family: inherit; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0s 1s; }
 .row:hover .cp { opacity: 1; pointer-events: auto; }
 .row.hit > .rt { background: var(--hit); }
 .row.cur > .rt { background: var(--acc); color: #fff; }
 .k { color: var(--key); } .s { color: var(--str); } .n { color: var(--num); } .b { color: var(--bool); }
-.caret { display: inline-block; width: 14px; color: var(--dim); cursor: pointer; user-select: none; }
+.caret { display: inline-block; width: 14px; height: 14px; line-height: 12px; box-sizing: border-box; text-align: center; border: 1px solid transparent; border-radius: 2px; color: var(--dim); cursor: pointer; user-select: none; }
+/* 容器:带边框的 + / − 方块,和 IDE 的树一致 */
+.caret.box { border-color: var(--line); background: var(--bg); font-size: 12px; }
+.caret.box:hover { color: var(--acc); border-color: var(--acc); }
 .dim { color: var(--dim); }
 .notice { padding: 12px; color: var(--dim); }
 .notice.err { color: var(--err); }

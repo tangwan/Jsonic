@@ -24,14 +24,14 @@ const zh = {
   delReq: (name: string) => `删除请求「${name}」?`, editReq: '修改请求', reqName: '请求名称',
   noGroups: '还没有分组。保存请求时会自动创建。', delGroup: (g: string, u: string) => `删除分组「${g}」?组内请求将移到「${u}」`,
   groupExists: (name: string) => `分组「${name}」已存在`, nameEmpty: '名称不能为空', savedTo: (g: string) => `已保存到「${g}」`,
-  inGroup: '所属分组', cancel: '取消', ok: '确定',
+  inGroup: '所属分组', about: '关于', cancel: '取消', ok: '确定',
   fmt: '格式化', unescFmt: '去转义 + 格式化', compact: '压缩', collapse: '折叠', expand: '展开', copyJson: '复制 JSON',
   copyTip: '把当前标签的完整 JSON 格式化后复制到剪贴板', searchPh: '搜索 key / 值,回车定位下一个', regex: '正则', ignoreCase: '忽略大小写', prev: '上一个', next: '下一个',
   sendGet: '发送 GET', sendCurl: 'CURL发送', follow: '跟随重定向', saveReq: '保存请求',
   inputPh: '粘贴 JSON / 带转义的 JSON / curl 命令,然后点「格式化」;也可以把文件拖进窗口', splitTip: '按住拖动调整两侧宽度(30% ~ 70%)',
   rawNote: '\n\n(只预览开头 64KB,完整结果已复制到剪贴板或保存到文件。再点「格式化」可回到树视图)',
   syntaxErr: 'JSON 有语法错误:', emptyHint: '拖入文件、粘贴 JSON 或发送请求,结果会显示在这里。',
-  theme: '主题', lang: '语言', modes: { light: '浅色', dark: '深色', system: '跟随系统' } as Record<string, string>, accentTitle: '主题色(JetBrains 风格)',
+  theme: '主题', lang: '语言', modes: { light: '浅色', dark: '深色', system: '跟随系统' } as Record<string, string>, accentTitle: '主题色',
   // 运行中的提示
   unescResult: '去转义结果', pasted: '粘贴内容', firstScreen: (ms: number) => ` · 首屏 ${ms} ms`, unescN: (n: number) => ` · 去转义 ${n} 层`,
   expandConfirm: (total: number, budget: number) => `已经有 ${total} 个节点,超过 ${budget} 个的建议上限,全部展开会明显增加内存占用。\n仍要继续吗?`,
@@ -55,14 +55,14 @@ const en: typeof zh = {
   delReq: (name: string) => `Delete request "${name}"?`, editReq: 'Edit request', reqName: 'Request name',
   noGroups: 'No groups yet. One is created when you save a request.', delGroup: (g: string, u: string) => `Delete group "${g}"? Its requests move to "${u}"`,
   groupExists: (name: string) => `Group "${name}" already exists`, nameEmpty: 'Name cannot be empty', savedTo: (g: string) => `Saved to "${g}"`,
-  inGroup: 'Group', cancel: 'Cancel', ok: 'OK',
+  inGroup: 'Group', about: 'About', cancel: 'Cancel', ok: 'OK',
   fmt: 'Format', unescFmt: 'Unescape + Format', compact: 'Minify', collapse: 'Collapse', expand: 'Expand', copyJson: 'Copy JSON',
   copyTip: 'Format the full JSON of the current tab and copy it to the clipboard', searchPh: 'Search keys / values, Enter for next', regex: 'Regex', ignoreCase: 'Ignore case', prev: 'Previous', next: 'Next',
   sendGet: 'Send GET', sendCurl: 'Send cURL', follow: 'Follow redirects', saveReq: 'Save request',
   inputPh: 'Paste JSON / escaped JSON / a curl command, then click "Format"; or drop a file into the window', splitTip: 'Drag to resize both sides (30% ~ 70%)',
   rawNote: '\n\n(Only the first 64KB is previewed. The full result was copied to the clipboard or saved to a file. Click "Format" to return to the tree view)',
   syntaxErr: 'JSON syntax error:', emptyHint: 'Drop a file, paste JSON or send a request; the result shows up here.',
-  theme: 'Theme', lang: 'Language', modes: { light: 'Light', dark: 'Dark', system: 'System' }, accentTitle: 'Accent color (JetBrains style)',
+  theme: 'Theme', lang: 'Language', modes: { light: 'Light', dark: 'Dark', system: 'System' }, accentTitle: 'Accent color',
   unescResult: 'Unescaped result', pasted: 'Pasted text', firstScreen: (ms: number) => ` · first screen ${ms} ms`, unescN: (n: number) => ` · unescaped ${n} layer${n > 1 ? 's' : ''}`,
   expandConfirm: (total: number, budget: number) => `There are already ${total} nodes, above the recommended limit of ${budget}. Expanding everything will noticeably increase memory usage.\nContinue anyway?`,
   expanding: 'Expanding…', expandStop: (budget: number, total: number) => `Stopped at the limit of ${budget} nodes, ${total} nodes in total. Click again to continue.`,
@@ -387,6 +387,12 @@ async function doSearch(dir: 1 | -1) {
     await goto(t, dir > 0 ? 0 : t.hits.length - 1, q, r.elapsed_ms)
   } catch (e) { say(String(e), false) }
 }
+/** 应用版本号,来自 Rust 这边 Cargo.toml 里的版本 */
+const version = ref('')
+/** 用系统浏览器打开项目主页,「关于」里的 GitHub 图标在用 */
+async function openHome() {
+  try { await invoke('open_home') } catch (e) { say(String(e), false) }
+}
 /** 复制单个节点(容器或标量)的完整 JSON,折叠的子项也会带上 */
 async function copyNode(n: Node) {
   try {
@@ -517,6 +523,7 @@ onMounted(async () => {
   const saved = Number(localStorage.getItem('jsonic-split'))
   if (saved >= SPLIT_MIN && saved <= SPLIT_MAX) split.value = saved
   await loadStore()
+  invoke<string>('app_version').then(v => { version.value = v }).catch(() => {})
   // 通过命令行参数在启动时打开的文件,由 Rust 侧暂存,前端加载完再来取
   const startup = await invoke<DocR | null>('take_startup_document')
   if (startup) await adopt(startup)
@@ -602,7 +609,7 @@ onMounted(async () => {
             <div v-if="!tab?.docId" class="notice">{{ tr.emptyHint }}</div>
             <div :style="{ height: Math.max(0, Math.floor(top / ROW) - 5) * ROW + 'px' }"></div>
             <div v-for="n in slice" :key="n.row.start" :class="rowClass(n)" :style="{ paddingLeft: n.depth * 16 + 'px' }" :title="n.row.preview">
-              <span class="caret" @click="toggle(n)">{{ isContainer(n) ? (n.open ? '∨ ' : '› ') : '' }}</span><span class="rt">
+              <span class="caret" :class="{ box: isContainer(n) }" @click="toggle(n)">{{ isContainer(n) ? (n.open ? '−' : '+') : '' }}</span><span class="rt">
               <span v-if="n.row.key !== null" class="k">{{ n.row.key }}</span><span v-if="n.row.key !== null">: </span>
               <template v-if="n.row.kind === 'object'">{{ n.open ? '{' : '{…}' }}<button class="cp" @click.stop="copyNode(n)">{{ tr.copy }}</button></template>
               <template v-else-if="n.row.kind === 'array'">{{ n.open ? '[' : '[…]' }}<button class="cp" @click.stop="copyNode(n)">{{ tr.copy }}</button></template>
@@ -630,6 +637,9 @@ onMounted(async () => {
         </div>
         <h5>{{ tr.accentTitle }}</h5>
         <div class="swatches"><button v-for="c in ACCENTS" :key="c" class="sw" :class="{ on: settings.acc === c }" :style="{ background: c }" @click="settings.acc = c; applySettings()"></button></div>
+        <h5>{{ tr.about }}</h5>
+        <div class="ver">Jsonic{{ version ? ' v' + version : '' }}</div>
+        <button class="gh" title="https://github.com/tangwan/Jsonic" @click="openHome"><svg width="30" height="30" viewBox="0 0 16 16" fill="currentColor" aria-label="GitHub"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></button>
       </div>
     </main>
 

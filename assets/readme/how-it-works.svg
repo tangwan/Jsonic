@@ -29,7 +29,8 @@
     <text x="20" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#FF8B66">02</text>
     <text x="20" y="128" font-size="24" font-weight="700" fill="#E6E9EF">展开才扫描</text>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">
-      <text x="20" y="176"><tspan fill="#8B94A7">∨ </tspan><tspan fill="#FF8B66">{</tspan></text>
+      <rect x="20" y="162" width="15" height="15" rx="3" fill="#14171C" stroke="#8B94A7" stroke-width="1.5"/><path d="M24.5 169.5h6" stroke="#8B94A7" stroke-width="1.5"/>
+      <text x="41" y="176"><tspan fill="#FF8B66">{</tspan></text>
       <text x="44" y="202"><tspan fill="#8AB4F8">data</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">{</tspan></text>
       <text x="68" y="228"><tspan fill="#8AB4F8">list</tspan><tspan fill="#E6E9EF">: </tspan><tspan fill="#FF8B66">[</tspan></text>
       <!-- 高亮:读到开括号就能继续往里走,后面的内容还没碰 -->

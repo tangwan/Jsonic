@@ -427,6 +427,40 @@ fn copy_node(
     Ok(serde_json::json!({ "size": end - start }))
 }
 
+/// 项目主页,「关于」里的 GitHub 图标点开的就是它。
+const HOME: &str = "https://github.com/tangwan/Jsonic";
+/// 各系统「用默认浏览器打开一个地址」的命令。Windows 的 `start` 第一个带引号的参数会被当成窗口标题,所以先给一个空的。
+#[cfg(target_os = "windows")]
+const OPEN_HOME: (&str, [&str; 4]) = ("cmd", ["/C", "start", "", HOME]);
+#[cfg(not(target_os = "windows"))]
+const OPEN_HOME: (&str, [&str; 1]) = (
+    if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    },
+    [HOME],
+);
+
+/// 应用版本号。
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+/// 用系统浏览器打开项目主页。
+#[tauri::command]
+fn open_home() -> Result<(), String> {
+    let status = std::process::Command::new(OPEN_HOME.0)
+        .args(OPEN_HOME.1)
+        .status()
+        .map_err(|e| format!("无法打开浏览器: {e}"))?;
+    if !status.success() {
+        return Err("无法打开浏览器".into());
+    }
+    Ok(())
+}
+
 /// 把前端报的错追加到日志文件,窗口空白时用来定位原因.
 #[tauri::command]
 fn log_error(app: AppHandle, message: String) {
@@ -507,6 +541,8 @@ fn main() {
             doc_locate,
             doc_format,
             copy_node,
+            open_home,
+            app_version,
             close_document,
             store_load,
             store_save,
