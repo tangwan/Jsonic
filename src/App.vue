@@ -16,7 +16,72 @@ type Tab = {
 
 const PAGE = 200
 const ROW = 22
-const UNGROUPED = '未分组'
+// ---------- 多语言:文案表。值可以是字符串,也可以是带参数的函数 ----------
+const zh = {
+  ungrouped: '未分组', blank: '新标签',
+  reqGroups: '请求分组', renameGroup: '重命名分组', groupName: '分组名称', addGroup: '新增分组', settings: '设置',
+  delGroupTip: '删除分组(组内请求移到「未分组」)', edit: '修改', del: '删除',
+  delReq: (name: string) => `删除请求「${name}」?`, editReq: '修改请求', reqName: '请求名称',
+  noGroups: '还没有分组。保存请求时会自动创建。', delGroup: (g: string, u: string) => `删除分组「${g}」?组内请求将移到「${u}」`,
+  groupExists: (name: string) => `分组「${name}」已存在`, nameEmpty: '名称不能为空', savedTo: (g: string) => `已保存到「${g}」`,
+  inGroup: '所属分组', cancel: '取消', ok: '确定',
+  fmt: '格式化', unescFmt: '去转义 + 格式化', compact: '压缩', collapse: '折叠', expand: '展开', copyJson: '复制 JSON',
+  copyTip: '把当前标签的完整 JSON 格式化后复制到剪贴板', searchPh: '搜索 key / 值,回车定位下一个', regex: '正则', ignoreCase: '忽略大小写', prev: '上一个', next: '下一个',
+  sendGet: '发送 GET', sendCurl: 'CURL发送', follow: '跟随重定向', saveReq: '保存请求',
+  inputPh: '粘贴 JSON / 带转义的 JSON / curl 命令,然后点「格式化」;也可以把文件拖进窗口', splitTip: '按住拖动调整两侧宽度(30% ~ 70%)',
+  rawNote: '\n\n(只预览开头 64KB,完整结果已复制到剪贴板或保存到文件。再点「格式化」可回到树视图)',
+  syntaxErr: 'JSON 有语法错误:', emptyHint: '拖入文件、粘贴 JSON 或发送请求,结果会显示在这里。',
+  theme: '主题', lang: '语言', modes: { light: '浅色', dark: '深色', system: '跟随系统' } as Record<string, string>, accentTitle: '主题色(JetBrains 风格)',
+  // 运行中的提示
+  unescResult: '去转义结果', pasted: '粘贴内容', firstScreen: (ms: number) => ` · 首屏 ${ms} ms`, unescN: (n: number) => ` · 去转义 ${n} 层`,
+  expandConfirm: (total: number, budget: number) => `已经有 ${total} 个节点,超过 ${budget} 个的建议上限,全部展开会明显增加内存占用。\n仍要继续吗?`,
+  expanding: '正在展开…', expandStop: (budget: number, total: number) => `节点数超过 ${budget} 个的上限,已停下,共 ${total} 个节点。再点一次可以继续。`,
+  expandLevel: (level: number, total: number) => `已展开到第 ${level} 层,共 ${total} 个节点`, expandAll: (total: number) => `已经全部展开,共 ${total} 个节点`,
+  backToTree: '已回到树视图', alreadyTree: '当前内容已经是格式化的树视图', needInput: '请先粘贴 JSON 文本,或打开一个文件',
+  requesting: '请求中…', badUrl: '请输入 http(s):// 开头的 URL', noCurl: '输入区里没有 curl 命令',
+  confirmMethod: (m: string, url: string) => `这是一个 ${m} 请求,确定要发送吗?\n${url}`,
+  compacting: '压缩中…', formatting: '格式化中…', noContent: '当前标签没有 JSON 内容',
+  copied: (c: boolean, size: string, ms: string) => `已${c ? '压缩为单行并' : '格式化并'}复制到剪贴板 · ${size} · ${ms} ms`,
+  tooBig: (size: string, path: string) => `结果 ${size} 超过 50MB,没有进剪贴板,已保存到 ${path}`,
+  searching: '搜索中…', notFound: (q: string, ms: number) => `没有找到「${q}」· ${ms} ms`, hitTrunc: '(结果过多已截断)',
+  noNode: (i: number) => `第 ${i} 处没有对应的树节点(可能落在分隔符上)`, hitFound: (q: string, text: string, ms?: number) => `「${q}」${text}${ms !== undefined ? ` · ${ms} ms` : ''}`,
+  askNeedInput: '请先输入 URL,或在输入区粘贴 curl 命令', saveCurl: '保存 curl 请求', saveGET: '保存 GET 请求',
+}
+const en: typeof zh = {
+  ungrouped: 'Ungrouped', blank: 'New tab',
+  reqGroups: 'Request groups', renameGroup: 'Rename group', groupName: 'Group name', addGroup: 'New group', settings: 'Settings',
+  delGroupTip: 'Delete group (requests move to "Ungrouped")', edit: 'Edit', del: 'Delete',
+  delReq: (name: string) => `Delete request "${name}"?`, editReq: 'Edit request', reqName: 'Request name',
+  noGroups: 'No groups yet. One is created when you save a request.', delGroup: (g: string, u: string) => `Delete group "${g}"? Its requests move to "${u}"`,
+  groupExists: (name: string) => `Group "${name}" already exists`, nameEmpty: 'Name cannot be empty', savedTo: (g: string) => `Saved to "${g}"`,
+  inGroup: 'Group', cancel: 'Cancel', ok: 'OK',
+  fmt: 'Format', unescFmt: 'Unescape + Format', compact: 'Minify', collapse: 'Collapse', expand: 'Expand', copyJson: 'Copy JSON',
+  copyTip: 'Format the full JSON of the current tab and copy it to the clipboard', searchPh: 'Search keys / values, Enter for next', regex: 'Regex', ignoreCase: 'Ignore case', prev: 'Previous', next: 'Next',
+  sendGet: 'Send GET', sendCurl: 'Send cURL', follow: 'Follow redirects', saveReq: 'Save request',
+  inputPh: 'Paste JSON / escaped JSON / a curl command, then click "Format"; or drop a file into the window', splitTip: 'Drag to resize both sides (30% ~ 70%)',
+  rawNote: '\n\n(Only the first 64KB is previewed. The full result was copied to the clipboard or saved to a file. Click "Format" to return to the tree view)',
+  syntaxErr: 'JSON syntax error:', emptyHint: 'Drop a file, paste JSON or send a request; the result shows up here.',
+  theme: 'Theme', lang: 'Language', modes: { light: 'Light', dark: 'Dark', system: 'System' }, accentTitle: 'Accent color (JetBrains style)',
+  unescResult: 'Unescaped result', pasted: 'Pasted text', firstScreen: (ms: number) => ` · first screen ${ms} ms`, unescN: (n: number) => ` · unescaped ${n} layer${n > 1 ? 's' : ''}`,
+  expandConfirm: (total: number, budget: number) => `There are already ${total} nodes, above the recommended limit of ${budget}. Expanding everything will noticeably increase memory usage.\nContinue anyway?`,
+  expanding: 'Expanding…', expandStop: (budget: number, total: number) => `Stopped at the limit of ${budget} nodes, ${total} nodes in total. Click again to continue.`,
+  expandLevel: (level: number, total: number) => `Expanded to level ${level}, ${total} nodes in total`, expandAll: (total: number) => `Fully expanded, ${total} nodes in total`,
+  backToTree: 'Back to tree view', alreadyTree: 'This content is already shown as a formatted tree', needInput: 'Paste some JSON text, or open a file first',
+  requesting: 'Requesting…', badUrl: 'Enter a URL starting with http(s)://', noCurl: 'The input area has no curl command',
+  confirmMethod: (m: string, url: string) => `This is a ${m} request. Send it?\n${url}`,
+  compacting: 'Minifying…', formatting: 'Formatting…', noContent: 'The current tab has no JSON content',
+  copied: (c: boolean, size: string, ms: string) => `${c ? 'Minified' : 'Formatted'} and copied to clipboard · ${size} · ${ms} ms`,
+  tooBig: (size: string, path: string) => `The result (${size}) exceeds 50MB, so it was not copied to the clipboard. Saved to ${path}`,
+  searching: 'Searching…', notFound: (q: string, ms: number) => `No match for "${q}" · ${ms} ms`, hitTrunc: ' (too many results, truncated)',
+  noNode: (i: number) => `Match ${i} has no tree node (it may fall on a delimiter)`, hitFound: (q: string, text: string, ms?: number) => `"${q}" ${text}${ms !== undefined ? ` · ${ms} ms` : ''}`,
+  askNeedInput: 'Enter a URL, or paste a curl command into the input area first', saveCurl: 'Save curl request', saveGET: 'Save GET request',
+}
+const L = { zh, en }
+/** 每种语言用自己的文字写出来的名字,不随界面语言变化 */
+const NATIVE: Record<'zh' | 'en', string> = { zh: '简体中文', en: 'English' }
+const tr = computed(() => L[settings.lang])
+// 「未分组」只是显示用的名字,两种语言下保存的都视为同一组
+const isUngrouped = (g: string) => g === zh.ungrouped || g === en.ungrouped
 const isContainer = (n: Node) => n.row.kind === 'object' || n.row.kind === 'array'
 
 // ---------- 状态栏提示 ----------
@@ -30,7 +95,7 @@ const tabs = ref<Tab[]>([])
 const cur = ref(0)
 const tab = computed(() => tabs.value[cur.value])
 function blankTab(): Tab {
-  return reactive({ docId: 0, title: `标签 ${tabs.value.length + 1}`, bytes: 0, root: null, input: '', url: '', error: null, compact: null, hits: [], hitPos: -1, hitStarts: new Set<number>(), curStart: -1, truncated: false })
+  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', url: '', error: null, compact: null, hits: [], hitPos: -1, hitStarts: new Set<number>(), curStart: -1, truncated: false })
 }
 function makeNode(row: Row, depth: number): Node { // 与原型一致:前两层(根和它的直接子项)默认展开
   return reactive({ row, depth, children: null, more: true, open: depth < 2, loading: false }) }
@@ -62,7 +127,7 @@ async function adopt(d: DocR, keepTitle = false) {
   resetHits(t)
   await expandShallow(t, root.children)
   rebuild(); nextTick(resetScroll)
-  const extra = d.error ? '' : ` · 首屏 ${d.elapsed_ms} ms` + (d.unescape_layers ? ` · 去转义 ${d.unescape_layers} 层` : '')
+  const extra = d.error ? '' : tr.value.firstScreen(d.elapsed_ms) + (d.unescape_layers ? tr.value.unescN(d.unescape_layers) : '')
   say(`${d.label} · ${fmtBytes(d.bytes)}${extra}`, !d.error)
 }
 
@@ -82,6 +147,8 @@ function rebuild() {
     out.push(n)
     if (isContainer(n) && n.open && n.children) {
       for (const c of n.children) walk(c)
+      // 子项全部到齐才画结束括号,否则分页没取完的容器会在中途出现一个假的 `}`
+      if (!n.more) out.push(closeOf(n))
       if (n.more) openMore.push({ node: n, end: out.length - 1 })
     }
   }
@@ -93,6 +160,8 @@ const slice = computed(() => {
   return visible.value.slice(from, from + Math.ceil(height.value / ROW) + 12)
 })
 const offsetOf = (n: Node) => visible.value.indexOf(n)
+/** 展开容器的结束括号那一行。只在可见行里,不进节点树;start 用负数,保证不会和真实节点重名 */
+const closeOf = (n: Node): Node => ({ row: { index: 0, key: null, kind: 'close', start: -n.row.start - 1, preview: n.row.kind === 'object' ? '}' : ']' }, depth: n.depth, children: null, more: false, open: false, loading: false })
 function resetScroll() { if (tree.value) { tree.value.scrollTop = 0; top.value = 0 } }
 function onScroll() {
   const el = tree.value
@@ -115,7 +184,7 @@ async function loadMore(t: Tab, n: Node, quiet = false) {
     await expandShallow(t, n.children.slice(-res.rows.length))
     rebuild()
   } catch (e) {
-    ;(window as any).__jsonicReport?.(`[loadMore失败] 容器=${n.row.start} 层=${n.depth} ${String(e)}`)
+    ;(window as any).__jsonicReport?.(`[loadMore failed] 容器=${n.row.start} 层=${n.depth} ${String(e)}`)
     say(String(e), false)
   } finally { n.loading = false }
 }
@@ -163,8 +232,8 @@ async function expandOneLevel() {
   if (!t?.docId || !t.root) return
   // 已经展开、但后面还有分页没取来的容器(openMore 由 rebuild() 按树的先后顺序维护)
   let total = countNodes(t.root)
-  if (total > EXPAND_BUDGET && !confirm(`已经有 ${total} 个节点,超过 ${EXPAND_BUDGET} 个的建议上限,全部展开会明显增加内存占用。\n仍要继续吗?`)) return
-  say('正在展开…')
+  if (total > EXPAND_BUDGET && !confirm(tr.value.expandConfirm(total, EXPAND_BUDGET))) return
+  say(tr.value.expanding)
   let stopped = false
   // 第一步:把已展开容器里还没取来的分页取完。它们是同一层里靠后的兄弟项,不取就不算「全部」
   for (const { node } of openMore) {
@@ -203,8 +272,8 @@ async function expandOneLevel() {
   rebuild()
   const left = (() => { const rest: Node[] = []; const w = (n: Node) => { if (isContainer(n)) { if (!n.open) rest.push(n); else n.children?.forEach(w) } }; w(t.root); return rest.length })()
   say(stopped
-    ? `节点数超过 ${EXPAND_BUDGET} 个的上限,已停下,共 ${total} 个节点。再点一次可以继续。`
-    : left ? `已展开到第 ${level + 1} 层,共 ${total} 个节点` : `已经全部展开,共 ${total} 个节点`)
+    ? tr.value.expandStop(EXPAND_BUDGET, total)
+    : left ? tr.value.expandLevel(level + 1, total) : tr.value.expandAll(total))
 }
 
 function collapseAll() {
@@ -213,7 +282,7 @@ function collapseAll() {
   const walk = (n: Node) => { if (isContainer(n)) { n.open = false; n.children?.forEach(walk) } }
   walk(t.root)
   t.root.open = true
-  resetHits(t); rebuild(); say('')
+  resetHits(t); rebuild(); say(''); nextTick(resetScroll)
 }
 
 // ---------- 打开:文件 / 粘贴 / 请求 ----------
@@ -227,15 +296,15 @@ async function pasteOpen(force: boolean) {
     t.compact = null
     rebuild()
     await nextTick(resetScroll)
-    return say('已回到树视图')
+    return say(tr.value.backToTree)
   }
-  if (!t.input.trim()) return say(t.docId ? '当前内容已经是格式化的树视图' : '请先粘贴 JSON 文本,或打开一个文件', false)
+  if (!t.input.trim()) return say(t.docId ? tr.value.alreadyTree : tr.value.needInput, false)
   try {
-    await adopt(await invoke<DocR>('open_text', { text: t.input, label: force ? '去转义结果' : '粘贴内容', forceUnescape: force }))
+    await adopt(await invoke<DocR>('open_text', { text: t.input, label: force ? tr.value.unescResult : tr.value.pasted, forceUnescape: force }))
   } catch (e) { say(String(e), false) }
 }
 async function request(spec: Spec, label: string) {
-  say('请求中…')
+  say(tr.value.requesting)
   try {
     await adopt(await invoke<DocR>('open_request', { spec, follow: settings.follow, label }))
     tab.value.url = spec.url
@@ -243,14 +312,14 @@ async function request(spec: Spec, label: string) {
 }
 async function sendGet() {
   const u = tab.value.url.trim()
-  if (!/^https?:\/\//.test(u)) return say('请输入 http(s):// 开头的 URL', false)
+  if (!/^https?:\/\//.test(u)) return say(tr.value.badUrl, false)
   await request({ method: 'GET', url: u, headers: [], body: null }, `GET ${u}`)
 }
 async function sendCurl(text: string) {
-  if (!/^\s*curl\s/i.test(text)) return say('输入区里没有 curl 命令', false)
+  if (!/^\s*curl\s/i.test(text)) return say(tr.value.noCurl, false)
   let spec: Spec
   try { spec = await invoke<Spec>('parse_curl_cmd', { text }) } catch (e) { return say(String(e), false) }
-  if (spec.method !== 'GET' && !confirm(`这是一个 ${spec.method} 请求,确定要发送吗?\n${spec.url}`)) return
+  if (spec.method !== 'GET' && !confirm(tr.value.confirmMethod(spec.method, spec.url))) return
   tab.value.input = text
   await request(spec, `${spec.method} ${spec.url}`)
 }
@@ -285,13 +354,15 @@ function startDrag(e: PointerEvent) {
 // ---------- 格式化结果:复制 / 压缩 ----------
 async function format(compact: boolean) {
   const t = tab.value
-  if (!t?.docId) return say('当前标签没有 JSON 内容', false)
-  say(compact ? '压缩中…' : '格式化中…')
+  if (!t?.docId) return say(tr.value.noContent, false)
+  // 压缩视图下,「复制 JSON」复制的也是压缩后的单行结果
+  compact = compact || t.compact !== null
+  say(compact ? tr.value.compacting : tr.value.formatting)
   try {
     const r = await invoke<{ path: string; size: number; copied: boolean; preview: string; elapsed_ms: string }>('doc_format', { id: t.docId, indent: '2', compact })
     const size = fmtBytes(r.size)
     if (compact) t.compact = r.preview
-    say(r.copied ? `已${compact ? '压缩为单行并' : '格式化并'}复制到剪贴板 · ${size} · ${r.elapsed_ms} ms` : `结果 ${size} 超过 50MB,没有进剪贴板,已保存到 ${r.path}`, r.copied)
+    say(r.copied ? tr.value.copied(compact, size, r.elapsed_ms) : tr.value.tooBig(size, r.path), r.copied)
   } catch (e) { say(String(e), false) }
 }
 
@@ -304,20 +375,21 @@ async function doSearch(dir: 1 | -1) {
   if (!t?.docId) return
   const q = query.value.trim()
   if (!q) { resetHits(t); rebuild(); return say('') }
-  say('搜索中…')
+  say(tr.value.searching)
   try {
     const r = await invoke<{ offsets: number[]; truncated: boolean; elapsed_ms: number }>('doc_search', { id: t.docId, query: q, regex: regexOn.value, ignoreCase: ignoreOn.value })
     t.hits = r.offsets; t.truncated = r.truncated; t.hitPos = -1; t.hitStarts = new Set<number>(); t.curStart = -1
-    if (!t.hits.length) { rebuild(); return say(`没有找到「${q}」· ${r.elapsed_ms} ms`) }
+    if (!t.hits.length) { rebuild(); return say(tr.value.notFound(q, r.elapsed_ms)) }
     await goto(t, dir > 0 ? 0 : t.hits.length - 1, q, r.elapsed_ms)
   } catch (e) { say(String(e), false) }
 }
 async function goto(t: Tab, i: number, q: string, ms?: number) {
+  const tv = settings.lang === 'en' ? en : zh // 参数 t 是标签,这里换个名字取文案
   t.hitPos = i
-  const hitText = `${t.hitPos + 1} / ${t.hits.length}${t.truncated ? '(结果过多已截断)' : ''}`
+  const hitText = `${t.hitPos + 1} / ${t.hits.length}${t.truncated ? tv.hitTrunc : ''}`
   try {
     const path = await invoke<{ container: number; index: number; start: number }[]>('doc_locate', { id: t.docId, container: t.root!.row.start, offset: t.hits[i] })
-    if (!path.length) { rebuild(); return say(`第 ${t.hitPos + 1} 处没有对应的树节点(可能落在分隔符上)`) }
+    if (!path.length) { rebuild(); return say(tv.noNode(t.hitPos + 1)) }
     let node: Node = t.root!
     for (let k = 0; k < path.length; k++) {
       const st = path[k]
@@ -332,7 +404,7 @@ async function goto(t: Tab, i: number, q: string, ms?: number) {
     rebuild()
     await nextTick()
     if (tree.value) tree.value.scrollTop = Math.max(0, (offsetOf(node) - 10) * ROW)
-    say(`「${q}」${hitText}${ms !== undefined ? ` · ${ms} ms` : ''}`)
+    say(tv.hitFound(q, hitText, ms))
   } catch (e) { say(String(e), false) }
 }
 const rowClass = (n: Node) => { const t = tab.value; return t.hitStarts.has(n.row.start) ? (n.row.start === t.curStart ? 'row cur' : 'row hit') : 'row' }
@@ -350,8 +422,8 @@ async function loadStore() {
   saveStore()
 }
 const saveStore = () => invoke('store_save', { name: 'requests', value: { groups: store.groups, requests: store.requests } }).catch(() => {})
-const groupList = computed(() => [...new Set([...store.groups, ...store.requests.map(r => r.group)])].sort((a, b) => Number(a === UNGROUPED) - Number(b === UNGROUPED)))
-const reqsOf = (g: string) => store.requests.filter(r => r.group === g)
+const groupList = computed(() => [...new Set([...store.groups, ...store.requests.map(r => r.group)])].sort((a, b) => Number(isUngrouped(a)) - Number(isUngrouped(b))))
+const reqsOf = (g: string) => store.requests.filter(r => (isUngrouped(r.group) && isUngrouped(g)) || r.group === g)
 async function pick(r: Saved) {
   selectedReq.value = r.id
   tab.value.url = r.url
@@ -361,49 +433,49 @@ async function pick(r: Saved) {
 }
 
 // ---------- 弹窗(保存请求 / 新建分组 / 重命名 / 修改) ----------
-const modal = reactive({ show: false, title: '', label: '请求名称', name: '', withGroup: false, group: '', ok: (_n: string, _g: string) => {} })
+const modal = reactive({ show: false, title: '', label: '', name: '', withGroup: false, group: '', ok: (_n: string, _g: string) => {} })
 function ask(title: string, label: string, o: { name?: string; withGroup?: boolean; ok: (n: string, g: string) => void }) {
-  Object.assign(modal, { show: true, title, label, name: o.name || '', withGroup: !!o.withGroup, group: groupList.value[0] || UNGROUPED, ok: o.ok })
+  Object.assign(modal, { show: true, title, label, name: o.name || '', withGroup: !!o.withGroup, group: groupList.value[0] || tr.value.ungrouped, ok: o.ok })
 }
 function modalOk() {
   const n = modal.name.trim()
-  if (!n) return say('名称不能为空', false)
+  if (!n) return say(tr.value.nameEmpty, false)
   modal.show = false
   modal.ok(n, modal.group)
 }
 function saveCurrent() {
   const t = tab.value
   const input = t.input.trim(), isCurl = /^curl\s/i.test(input), url = t.url.trim()
-  if (!isCurl && !/^https?:\/\//.test(url)) return say('请先输入 URL,或在输入区粘贴 curl 命令', false)
-  ask(isCurl ? '保存 curl 请求' : '保存 GET 请求', '请求名称', {
+  if (!isCurl && !/^https?:\/\//.test(url)) return say(tr.value.askNeedInput, false)
+  ask(isCurl ? tr.value.saveCurl : tr.value.saveGET, tr.value.reqName, {
     name: isCurl ? '' : url, withGroup: true,
     ok: (name, group) => {
       const r: Saved = { id: Date.now(), name, group, kind: isCurl ? 'CURL' : 'GET', url: isCurl ? '' : url, curl: isCurl ? input : '' }
-      store.requests.push(r); selectedReq.value = r.id; saveStore(); say(`已保存到「${group}」`)
+      store.requests.push(r); selectedReq.value = r.id; saveStore(); say(tr.value.savedTo(group))
     },
   })
 }
 function addGroup(name: string) {
-  if (groupList.value.includes(name)) return say(`分组「${name}」已存在`, false)
+  if (groupList.value.includes(name)) return say(tr.value.groupExists(name), false)
   store.groups.push(name); saveStore()
 }
 function renameGroup(old: string, name: string) {
   if (name === old) return
-  if (groupList.value.includes(name)) return say(`分组「${name}」已存在`, false)
+  if (groupList.value.includes(name)) return say(tr.value.groupExists(name), false)
   store.groups = store.groups.map(g => (g === old ? name : g))
   store.requests.forEach(r => { if (r.group === old) r.group = name })
   saveStore()
 }
 function deleteGroup(g: string) {
-  if (!confirm(`删除分组「${g}」?组内请求将移到「${UNGROUPED}」`)) return
+  if (!confirm(tr.value.delGroup(g, tr.value.ungrouped))) return
   store.groups = store.groups.filter(x => x !== g)
-  store.requests.forEach(r => { if (r.group === g) r.group = UNGROUPED })
+  store.requests.forEach(r => { if (r.group === g) r.group = tr.value.ungrouped })
   saveStore()
 }
 
 // ---------- 设置:主题与主题色 ----------
 const ACCENTS = ['#ff8b66', '#fe2857', '#b99bf8', '#57c794', '#3574f0']
-const settings = reactive({ mode: 'system', acc: ACCENTS[0], follow: true })
+const settings = reactive({ mode: 'system', acc: ACCENTS[0], follow: true, lang: 'zh' as 'zh' | 'en' })
 const showSettings = ref(false)
 const sysDark = matchMedia('(prefers-color-scheme: dark)')
 function applySettings() {
@@ -420,6 +492,7 @@ sysDark.addEventListener('change', () => { if (settings.mode === 'system') apply
 onMounted(async () => {
   try { Object.assign(settings, JSON.parse(localStorage.getItem('jsonic-settings') || '{}')) } catch { /* 配置损坏则用默认值 */ }
   if (!ACCENTS.includes(settings.acc)) settings.acc = ACCENTS[0]
+  if (settings.lang !== 'en') settings.lang = 'zh'
   applySettings()
   const saved = Number(localStorage.getItem('jsonic-split'))
   if (saved >= SPLIT_MIN && saved <= SPLIT_MAX) split.value = saved
@@ -439,74 +512,74 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" @click="showSettings = false">
     <!-- 左侧:请求分组 -->
     <aside class="side">
-      <h4>请求分组</h4>
+      <h4>{{ tr.reqGroups }}</h4>
       <div id="sideList">
         <template v-for="g in groupList" :key="g">
           <div class="sgroup" @click="closedGroups.has(g) ? closedGroups.delete(g) : closedGroups.add(g)">
-            <span class="nm">{{ closedGroups.has(g) ? '› ' : '∨ ' }}{{ g }} <span class="dim">({{ reqsOf(g).length }})</span></span>
-            <span class="x" title="重命名分组" @click.stop="ask('重命名分组', '分组名称', { name: g, ok: n => renameGroup(g, n) })">✎</span>
-            <span v-if="g !== UNGROUPED" class="x" title="删除分组(组内请求移到「未分组」)" @click.stop="deleteGroup(g)">×</span>
+            <span class="nm">{{ closedGroups.has(g) ? '› ' : '∨ ' }}{{ isUngrouped(g) ? tr.ungrouped : g }} <span class="dim">({{ reqsOf(g).length }})</span></span>
+            <span class="x" :title="tr.renameGroup" @click.stop="ask(tr.renameGroup, tr.groupName, { name: g, ok: n => renameGroup(g, n) })">✎</span>
+            <span v-if="!isUngrouped(g)" class="x" :title="tr.delGroupTip" @click.stop="deleteGroup(g)">×</span>
           </div>
           <template v-if="!closedGroups.has(g)">
             <div v-for="r in reqsOf(g)" :key="r.id" class="sitem" :class="{ on: r.id === selectedReq }" @click="pick(r)">
               <span class="mth">{{ r.kind }}</span><span class="nm2" :title="r.name">{{ r.name }}</span>
-              <span class="x" title="修改" @click.stop="ask('修改请求', '请求名称', { name: r.name, withGroup: true, ok: (n, gr) => { r.name = n; r.group = gr; saveStore() } })">✎</span>
-              <span class="x" title="删除" @click.stop="confirm(`删除请求「${r.name}」?`) && (store.requests = store.requests.filter(x => x !== r)) && saveStore()">×</span>
+              <span class="x" :title="tr.edit" @click.stop="ask(tr.editReq, tr.reqName, { name: r.name, withGroup: true, ok: (n, gr) => { r.name = n; r.group = gr; saveStore() } })">✎</span>
+              <span class="x" :title="tr.del" @click.stop="confirm(tr.delReq(r.name)) && (store.requests = store.requests.filter(x => x !== r)) && saveStore()">×</span>
             </div>
           </template>
         </template>
-        <div v-if="!groupList.length" class="empty">还没有分组。保存请求时会自动创建。</div>
+        <div v-if="!groupList.length" class="empty">{{ tr.noGroups }}</div>
       </div>
-      <div class="sadd" @click="ask('新增分组', '分组名称', { ok: addGroup })">＋ 新增分组</div>
-      <div class="sfoot" :class="{ on: showSettings }" @click="showSettings = !showSettings">⚙ 设置</div>
+      <div class="sadd" @click="ask(tr.addGroup, tr.groupName, { ok: addGroup })">＋ {{ tr.addGroup }}</div>
+      <div class="sfoot" :class="{ on: showSettings }" @click.stop="showSettings = !showSettings">⚙ {{ tr.settings }}</div>
     </aside>
 
-    <main class="main" @click.self="showSettings = false">
+    <main class="main">
       <!-- 标签页 -->
       <div class="tabs">
         <div v-for="(t, i) in tabs" :key="i" class="tab" :class="{ on: i === cur }" @click="switchTo(i)">
-          {{ t.title }} <span class="x" @click.stop="closeTab(i)">×</span>
+          {{ t.title || tr.blank }} <span class="x" @click.stop="closeTab(i)">×</span>
         </div>
         <div class="tab" @click="newTab">＋</div>
       </div>
 
       <!-- 格式化与搜索 -->
       <div class="bar">
-        <button class="pri" @click="pasteOpen(false)">格式化</button>
-        <button @click="pasteOpen(true)">去转义 + 格式化</button>
-        <button @click="format(true)">压缩</button>
-        <button @click="collapseAll">折叠</button>
-        <button @click="expandOneLevel" :disabled="!tab?.docId">展开</button>
-        <button @click="format(false)" :disabled="!tab?.docId" title="把当前标签的完整 JSON 格式化后复制到剪贴板">复制 JSON</button>
-        <input v-model="query" class="grow" placeholder="搜索 key / 值,回车定位下一个" @keydown.enter.prevent="doSearch($event.shiftKey ? -1 : 1)">
-        <label class="dim"><input v-model="regexOn" type="checkbox"> 正则</label>
-        <label class="dim"><input v-model="ignoreOn" type="checkbox"> 忽略大小写</label>
-        <button @click="doSearch(-1)">上一个</button><button @click="doSearch(1)">下一个</button>
+        <button class="pri" @click="pasteOpen(false)">{{ tr.fmt }}</button>
+        <button @click="pasteOpen(true)">{{ tr.unescFmt }}</button>
+        <button @click="format(true)">{{ tr.compact }}</button>
+        <button @click="collapseAll">{{ tr.collapse }}</button>
+        <button @click="expandOneLevel" :disabled="!tab?.docId">{{ tr.expand }}</button>
+        <button @click="format(false)" :disabled="!tab?.docId" :title="tr.copyTip">{{ tr.copyJson }}</button>
+        <input v-model="query" class="grow" :placeholder="tr.searchPh" @keydown.enter.prevent="doSearch($event.shiftKey ? -1 : 1)">
+        <label class="dim"><input v-model="regexOn" type="checkbox"> {{ tr.regex }}</label>
+        <label class="dim"><input v-model="ignoreOn" type="checkbox"> {{ tr.ignoreCase }}</label>
+        <button @click="doSearch(-1)">{{ tr.prev }}</button><button @click="doSearch(1)">{{ tr.next }}</button>
       </div>
 
       <!-- 请求 -->
       <div class="bar">
         <input :value="tab?.url" @input="tab && (tab.url = ($event.target as HTMLInputElement).value)" class="grow" placeholder="https://api.example.com/data.json" @keydown.enter.prevent="sendGet">
-        <button class="pri" @click="sendGet">发送 GET</button>
-        <button @click="sendCurl(tab.input)">CURL发送</button>
-        <input v-model="settings.follow" id="follow" type="checkbox" @change="applySettings"><label for="follow" class="dim">跟随重定向</label>
-        <button @click="saveCurrent">保存请求</button>
+        <button class="pri" @click="sendGet">{{ tr.sendGet }}</button>
+        <button @click="sendCurl(tab.input)">{{ tr.sendCurl }}</button>
+        <input v-model="settings.follow" id="follow" type="checkbox" @change="applySettings"><label for="follow" class="dim">{{ tr.follow }}</label>
+        <button @click="saveCurrent">{{ tr.saveReq }}</button>
       </div>
 
       <!-- 输入区与 JSON 树 -->
       <div ref="splitEl" class="split">
-        <textarea :style="{ flex: 'none', width: split + '%' }" :value="tab?.input" @input="tab && (tab.input = ($event.target as HTMLTextAreaElement).value)" @paste="setTimeout(() => pasteOpen(false), 0)" spellcheck="false" placeholder="粘贴 JSON / 带转义的 JSON / curl 命令,然后点「格式化」;也可以把文件拖进窗口"></textarea>
-        <div class="splitter" title="按住拖动调整两侧宽度(30% ~ 70%)" @pointerdown="startDrag"></div>
+        <textarea :style="{ flex: 'none', width: split + '%' }" :value="tab?.input" @input="tab && (tab.input = ($event.target as HTMLTextAreaElement).value)" @paste="setTimeout(() => pasteOpen(false), 0)" spellcheck="false" :placeholder="tr.inputPh"></textarea>
+        <div class="splitter" :title="tr.splitTip" @pointerdown="startDrag"></div>
         <section class="pane">
           <pre v-if="tab?.compact !== null" class="raw">{{ tab.compact }}<span class="dim">
 
-(只预览开头 64KB,完整结果已复制到剪贴板或保存到文件。再点「格式化」可回到树视图)</span></pre>
-          <div v-else-if="tab?.error" class="notice err">JSON 有语法错误:{{ tab.error }}</div>
+{{ tr.rawNote }}</span></pre>
+          <div v-else-if="tab?.error" class="notice err">{{ tr.syntaxErr }} {{ tab.error }}</div>
           <div v-else ref="tree" class="tree" @scroll="onScroll">
-            <div v-if="!tab?.docId" class="notice">拖入文件、粘贴 JSON 或发送请求,结果会显示在这里。</div>
+            <div v-if="!tab?.docId" class="notice">{{ tr.emptyHint }}</div>
             <div :style="{ height: Math.max(0, Math.floor(top / ROW) - 5) * ROW + 'px' }"></div>
             <div v-for="n in slice" :key="n.row.start" :class="rowClass(n)" :style="{ paddingLeft: n.depth * 16 + 'px' }" :title="n.row.preview">
               <span class="caret" @click="toggle(n)">{{ isContainer(n) ? (n.open ? '∨ ' : '› ') : '' }}</span><span class="rt">
@@ -515,6 +588,7 @@ onMounted(async () => {
               <template v-else-if="n.row.kind === 'array'">{{ n.open ? '[' : '[…]' }}</template>
               <span v-else-if="n.row.kind === 'string'" class="s">{{ n.row.preview }}</span>
               <span v-else-if="n.row.kind === 'number'" class="n">{{ n.row.preview }}</span>
+              <span v-else-if="n.row.kind === 'close'" class="b">{{ n.row.preview }}</span>
               <span v-else class="b">{{ n.row.preview }}</span>
               <span v-if="n.loading" class="dim"> …</span></span>
             </div>
@@ -526,12 +600,15 @@ onMounted(async () => {
       <div class="status"><span :class="{ err: !statusOk, okc: statusOk && status }">{{ status }}</span><span v-if="tab?.docId">{{ tab.title }} · {{ fmtBytes(tab.bytes) }}</span></div>
 
       <!-- 设置面板 -->
-      <div v-if="showSettings" class="settings show">
-        <h5>主题</h5>
+      <div v-if="showSettings" class="settings show" @click.stop>
+        <h5>{{ tr.theme }}</h5>
         <div class="seg">
-          <button v-for="m in ['light', 'dark', 'system']" :key="m" :class="{ on: settings.mode === m }" @click="settings.mode = m; applySettings()">{{ { light: '浅色', dark: '深色', system: '跟随系统' }[m] }}</button>
+          <button v-for="m in ['light', 'dark', 'system']" :key="m" :class="{ on: settings.mode === m }" @click="settings.mode = m; applySettings()">{{ tr.modes[m] }}</button>
         </div>
-        <h5>主题色(JetBrains 风格)</h5>
+        <h5>{{ tr.lang }}</h5>
+        <div class="seg"><button v-for="l in ['zh', 'en'] as const" :key="l" :class="{ on: settings.lang === l }" @click="settings.lang = l; applySettings()">{{ NATIVE[l] }}</button>
+        </div>
+        <h5>{{ tr.accentTitle }}</h5>
         <div class="swatches"><button v-for="c in ACCENTS" :key="c" class="sw" :class="{ on: settings.acc === c }" :style="{ background: c }" @click="settings.acc = c; applySettings()"></button></div>
       </div>
     </main>
@@ -540,8 +617,8 @@ onMounted(async () => {
     <div class="modal" :class="{ show: modal.show }" @click.self="modal.show = false"><div class="box">
       <b>{{ modal.title }}</b>
       <label>{{ modal.label }}</label><input v-model="modal.name" @keydown.enter.prevent="modalOk">
-      <template v-if="modal.withGroup"><label>所属分组</label><select v-model="modal.group"><option v-for="g in groupList" :key="g">{{ g }}</option></select></template>
-      <div class="btns"><button @click="modal.show = false">取消</button><button class="pri" @click="modalOk">确定</button></div>
+      <template v-if="modal.withGroup"><label>{{ tr.inGroup }}</label><select v-model="modal.group"><option v-for="g in groupList" :key="g">{{ g }}</option></select></template>
+      <div class="btns"><button @click="modal.show = false">{{ tr.cancel }}</button><button class="pri" @click="modalOk">{{ tr.ok }}</button></div>
     </div></div>
   </div>
 </template>

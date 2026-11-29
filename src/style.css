@@ -79,7 +79,7 @@ textarea { border: 0; resize: none; padding: 10px; outline: none; background: va
 .dim { color: var(--dim); }
 .notice { padding: 12px; color: var(--dim); }
 .notice.err { color: var(--err); }
-pre.raw { margin: 0; padding: 10px; white-space: pre-wrap; word-break: break-all; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
+pre.raw { margin: 0; padding: 10px; flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; word-break: break-all; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
 .status { padding: 4px 10px; border-top: 1px solid var(--line); color: var(--dim); display: flex; gap:16px; flex: none; }
 .status .err { color: var(--err); } .status .okc { color: var(--ok); }
 
