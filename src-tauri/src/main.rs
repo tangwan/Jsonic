@@ -401,7 +401,33 @@ fn doc_format(
     }))
 }
 
-/// 把前端报的错追加到日志文件,窗口空白时用来定位原因。
+/// 复制单个节点:从 `start` 到这个值结束,格式化后写进剪贴板。不管节点折叠与否,复制的都是完整内容。
+#[tauri::command]
+fn copy_node(
+    app: AppHandle,
+    docs: State<'_, Mutex<Docs>>,
+    id: u32,
+    start: usize,
+) -> Result<Value, String> {
+    let docs = docs.lock().unwrap();
+    let mmap = docs.maps.get(&id).ok_or("文档已关闭")?;
+    let end = skip_value(mmap, start).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    format_write(&mmap[start..end], b"  ", false, &mut out).map_err(|e| e.to_string())?;
+    if out.len() as u64 > CLIPBOARD_LIMIT {
+        return Err(format!(
+            "这个节点格式化后有 {} 字节,超过 50MB 上限",
+            out.len()
+        ));
+    }
+    let text = String::from_utf8(out).map_err(|_| "节点内容不是合法的 UTF-8".to_string())?;
+    app.clipboard()
+        .write_text(text)
+        .map_err(|e| format!("写入剪贴板失败: {e}"))?;
+    Ok(serde_json::json!({ "size": end - start }))
+}
+
+/// 把前端报的错追加到日志文件,窗口空白时用来定位原因.
 #[tauri::command]
 fn log_error(app: AppHandle, message: String) {
     let line = format!("[{}] {}\n", chrono_now(), message);
@@ -480,6 +506,7 @@ fn main() {
             doc_search,
             doc_locate,
             doc_format,
+            copy_node,
             close_document,
             store_load,
             store_save,

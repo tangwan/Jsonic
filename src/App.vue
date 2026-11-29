@@ -11,7 +11,7 @@ type Spec = { method: string; url: string; headers: [string, string][]; body: st
 type Saved = { id: number; name: string; group: string; kind: 'GET' | 'CURL'; url: string; curl: string }
 type Tab = {
   docId: number; title: string; bytes: number; root: Node | null; input: string; url: string; error: string | null
-  compact: string | null; hits: number[]; hitPos: number; hitStarts: Set<number>; curStart: number; truncated: boolean
+  compact: string | null; hits: number[]; hitPos: number; searched: string; hitStarts: Set<number>; curStart: number; truncated: boolean
 }
 
 const PAGE = 200
@@ -41,9 +41,10 @@ const zh = {
   requesting: '请求中…', badUrl: '请输入 http(s):// 开头的 URL', noCurl: '输入区里没有 curl 命令',
   confirmMethod: (m: string, url: string) => `这是一个 ${m} 请求,确定要发送吗?\n${url}`,
   compacting: '压缩中…', formatting: '格式化中…', noContent: '当前标签没有 JSON 内容',
+  copy: '复制', nodeCopied: (size: string) => `已复制这个节点 · ${size}`,
   copied: (c: boolean, size: string, ms: string) => `已${c ? '压缩为单行并' : '格式化并'}复制到剪贴板 · ${size} · ${ms} ms`,
   tooBig: (size: string, path: string) => `结果 ${size} 超过 50MB,没有进剪贴板,已保存到 ${path}`,
-  searching: '搜索中…', notFound: (q: string, ms: number) => `没有找到「${q}」· ${ms} ms`, hitTrunc: '(结果过多已截断)',
+  searching: '搜索中…', hitEnd: (last: boolean): string => last ? '已经是最后一处了' : '已经是第一处了', notFound: (q: string, ms: number) => `没有找到「${q}」· ${ms} ms`, hitTrunc: '(结果过多已截断)',
   noNode: (i: number) => `第 ${i} 处没有对应的树节点(可能落在分隔符上)`, hitFound: (q: string, text: string, ms?: number) => `「${q}」${text}${ms !== undefined ? ` · ${ms} ms` : ''}`,
   askNeedInput: '请先输入 URL,或在输入区粘贴 curl 命令', saveCurl: '保存 curl 请求', saveGET: '保存 GET 请求',
 }
@@ -70,9 +71,10 @@ const en: typeof zh = {
   requesting: 'Requesting…', badUrl: 'Enter a URL starting with http(s)://', noCurl: 'The input area has no curl command',
   confirmMethod: (m: string, url: string) => `This is a ${m} request. Send it?\n${url}`,
   compacting: 'Minifying…', formatting: 'Formatting…', noContent: 'The current tab has no JSON content',
+  copy: 'Copy', nodeCopied: (size: string) => `Node copied · ${size}`,
   copied: (c: boolean, size: string, ms: string) => `${c ? 'Minified' : 'Formatted'} and copied to clipboard · ${size} · ${ms} ms`,
   tooBig: (size: string, path: string) => `The result (${size}) exceeds 50MB, so it was not copied to the clipboard. Saved to ${path}`,
-  searching: 'Searching…', notFound: (q: string, ms: number) => `No match for "${q}" · ${ms} ms`, hitTrunc: ' (too many results, truncated)',
+  searching: 'Searching…', hitEnd: (last: boolean) => last ? 'This is the last match' : 'This is the first match', notFound: (q: string, ms: number) => `No match for "${q}" · ${ms} ms`, hitTrunc: ' (too many results, truncated)',
   noNode: (i: number) => `Match ${i} has no tree node (it may fall on a delimiter)`, hitFound: (q: string, text: string, ms?: number) => `"${q}" ${text}${ms !== undefined ? ` · ${ms} ms` : ''}`,
   askNeedInput: 'Enter a URL, or paste a curl command into the input area first', saveCurl: 'Save curl request', saveGET: 'Save GET request',
 }
@@ -95,7 +97,7 @@ const tabs = ref<Tab[]>([])
 const cur = ref(0)
 const tab = computed(() => tabs.value[cur.value])
 function blankTab(): Tab {
-  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', url: '', error: null, compact: null, hits: [], hitPos: -1, hitStarts: new Set<number>(), curStart: -1, truncated: false })
+  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', url: '', error: null, compact: null, hits: [], hitPos: -1, searched: '', hitStarts: new Set<number>(), curStart: -1, truncated: false })
 }
 function makeNode(row: Row, depth: number): Node { // 与原型一致:前两层(根和它的直接子项)默认展开
   return reactive({ row, depth, children: null, more: true, open: depth < 2, loading: false }) }
@@ -112,7 +114,7 @@ async function closeTab(i: number) {
 tabs.value.push(blankTab())
 
 function switchTo(i: number) { cur.value = i; query.value = ''; rebuild(); nextTick(resetScroll) }
-function resetHits(t: Tab) { t.hits = []; t.hitPos = -1; t.curStart = -1; t.hitStarts = new Set<number>(); t.truncated = false }
+function resetHits(t: Tab) { t.hits = []; t.searched = ''; t.hitPos = -1; t.curStart = -1; t.hitStarts = new Set<number>(); t.truncated = false }
 
 /** 把 Rust 返回的文档装进当前标签,并替换原有内容 */
 async function adopt(d: DocR, keepTitle = false) {
@@ -370,6 +372,8 @@ async function format(compact: boolean) {
 const query = ref('')
 const regexOn = ref(false)
 const ignoreOn = ref(false)
+/** 当前搜索条件的指纹,用来判断已有结果是不是过期的 */
+const searchKey = () => `${query.value.trim()}\u0000${regexOn.value}\u0000${ignoreOn.value}`
 async function doSearch(dir: 1 | -1) {
   const t = tab.value
   if (!t?.docId) return
@@ -378,10 +382,26 @@ async function doSearch(dir: 1 | -1) {
   say(tr.value.searching)
   try {
     const r = await invoke<{ offsets: number[]; truncated: boolean; elapsed_ms: number }>('doc_search', { id: t.docId, query: q, regex: regexOn.value, ignoreCase: ignoreOn.value })
-    t.hits = r.offsets; t.truncated = r.truncated; t.hitPos = -1; t.hitStarts = new Set<number>(); t.curStart = -1
+    t.hits = r.offsets; t.searched = searchKey(); t.truncated = r.truncated; t.hitPos = -1; t.hitStarts = new Set<number>(); t.curStart = -1
     if (!t.hits.length) { rebuild(); return say(tr.value.notFound(q, r.elapsed_ms)) }
     await goto(t, dir > 0 ? 0 : t.hits.length - 1, q, r.elapsed_ms)
   } catch (e) { say(String(e), false) }
+}
+/** 复制单个节点(容器或标量)的完整 JSON,折叠的子项也会带上 */
+async function copyNode(n: Node) {
+  try {
+    const r = await invoke<{ size: number }>('copy_node', { id: tab.value!.docId, start: n.row.start })
+    say(tr.value.nodeCopied(fmtBytes(r.size)))
+  } catch (e) { say(String(e), false) }
+}
+/** 「上一个 / 下一个」:在已有的搜索结果里前后走一格,不重新搜索 */
+function step(dir: 1 | -1) {
+  const t = tab.value
+  // 还没搜过、被折叠清掉了,或者改了关键词 / 正则 / 忽略大小写:旧结果作废,先搜一次
+  if (!t?.hits.length || t.searched !== searchKey()) return doSearch(dir)
+  const i = t.hitPos + dir
+  if (i < 0 || i >= t.hits.length) return say(tr.value.hitEnd(dir > 0))
+  void goto(t, i, query.value.trim())
 }
 async function goto(t: Tab, i: number, q: string, ms?: number) {
   const tv = settings.lang === 'en' ? en : zh // 参数 t 是标签,这里换个名字取文案
@@ -557,7 +577,7 @@ onMounted(async () => {
         <input v-model="query" class="grow" :placeholder="tr.searchPh" @keydown.enter.prevent="doSearch($event.shiftKey ? -1 : 1)">
         <label class="dim"><input v-model="regexOn" type="checkbox"> {{ tr.regex }}</label>
         <label class="dim"><input v-model="ignoreOn" type="checkbox"> {{ tr.ignoreCase }}</label>
-        <button @click="doSearch(-1)">{{ tr.prev }}</button><button @click="doSearch(1)">{{ tr.next }}</button>
+        <button @click="step(-1)">{{ tr.prev }}</button><button @click="step(1)">{{ tr.next }}</button>
       </div>
 
       <!-- 请求 -->
@@ -584,8 +604,8 @@ onMounted(async () => {
             <div v-for="n in slice" :key="n.row.start" :class="rowClass(n)" :style="{ paddingLeft: n.depth * 16 + 'px' }" :title="n.row.preview">
               <span class="caret" @click="toggle(n)">{{ isContainer(n) ? (n.open ? '∨ ' : '› ') : '' }}</span><span class="rt">
               <span v-if="n.row.key !== null" class="k">{{ n.row.key }}</span><span v-if="n.row.key !== null">: </span>
-              <template v-if="n.row.kind === 'object'">{{ n.open ? '{' : '{…}' }}</template>
-              <template v-else-if="n.row.kind === 'array'">{{ n.open ? '[' : '[…]' }}</template>
+              <template v-if="n.row.kind === 'object'">{{ n.open ? '{' : '{…}' }}<button class="cp" @click.stop="copyNode(n)">{{ tr.copy }}</button></template>
+              <template v-else-if="n.row.kind === 'array'">{{ n.open ? '[' : '[…]' }}<button class="cp" @click.stop="copyNode(n)">{{ tr.copy }}</button></template>
               <span v-else-if="n.row.kind === 'string'" class="s">{{ n.row.preview }}</span>
               <span v-else-if="n.row.kind === 'number'" class="n">{{ n.row.preview }}</span>
               <span v-else-if="n.row.kind === 'close'" class="b">{{ n.row.preview }}</span>

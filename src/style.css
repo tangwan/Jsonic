@@ -72,6 +72,10 @@ textarea { border: 0; resize: none; padding: 10px; outline: none; background: va
 .tree { flex: 1; min-height: 0; overflow: auto; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
 .row { white-space: pre; height: 22px; line-height: 22px; }
 .row:hover { background: var(--panel); }
+/* 节点上的复制按钮:鼠标在这一行停满 1 秒才出现,贴在这一行最右边 */
+.row { position: relative; }
+.cp { position: absolute; right: 8px; top: 1px; padding: 0 7px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--acc); font-size: 11px; line-height: 18px; font-family: inherit; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0s 1s; }
+.row:hover .cp { opacity: 1; pointer-events: auto; }
 .row.hit > .rt { background: var(--hit); }
 .row.cur > .rt { background: var(--acc); color: #fff; }
 .k { color: var(--key); } .s { color: var(--str); } .n { color: var(--num); } .b { color: var(--bool); }
