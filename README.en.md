@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="Built with Rust and Tauri 2">
 </p>
 
-![Jsonic screenshot (dark theme, sample data, UI shown in Chinese): a single toolbar on top with Format, Unescape, Minify, Collapse, Expand, Copy, Send request, Follow redirects, Save request and the search box; below it, the input area on the left and the expanded tree on the right, with plus and minus boxes for folding and closing brackets on expanded containers; the status bar at the bottom shows the first-screen time, the file name and the size](./assets/readme/screenshot-dark.png)
+![Jsonic screenshot (dark theme, sample data, UI shown in Chinese): a single toolbar on top with Format, Unescape, Minify, Collapse, Expand, Copy, Send request, Save request and the search box; below it, the input area on the left and the expanded tree on the right, with plus and minus boxes for folding and closing brackets on expanded containers; the status bar at the bottom shows the first-screen time, the file name and the size](./assets/readme/screenshot-dark.png)
 
 ## What it is
 
@@ -50,7 +50,7 @@ At the core is a read-only JSON scanner in [crates/jsonic-core](crates/jsonic-co
 - **One input area**: paste JSON, escaped JSON, a curl command or an http(s) URL, all in the same place. "Format", "Unescape", "Send request" and "Save request" all work on the content of the input area.
 - **Format**: expand the JSON in the input area into a tree. Multi-level escaped JSON wrapped in a string is unescaped automatically (up to 5 layers). In the single-line view, clicking it returns to the tree.
 - **Unescape**: only peel the escaped JSON wrapped in a string out of the input area, and put the result back into the input area without expanding it. Click "Format" to expand it into a tree.
-- **Send requests**: if the input area holds an http(s) URL it is sent as a GET; if it holds a curl command it is sent as the command says. Both use "Send request". Non-GET requests ask for confirmation first. The response is streamed to a file as it downloads, so it takes no memory. "Follow redirects" is a checkbox in the toolbar.
+- **Send requests**: if the input area holds an http(s) URL it is sent as a GET; if it holds a curl command it is sent as the command says. Both use "Send request". Non-GET requests ask for confirmation first. The response is streamed to a file as it downloads, so it takes no memory. Redirects are always followed.
 - **Save requests**: requests can be saved in groups. Click a saved request in the sidebar to put its URL or curl command back into the input area. Nothing is sent until you click "Send request".
 - **Load on demand**: the tree fetches 200 rows per page and loads the next page when you scroll to the bottom. "Expand" opens one more level each time and stops with a notice once the total passes 200,000 nodes.
 - **Fold**: click the plus or minus box in front of an object or array to expand or collapse it. "Collapse" folds everything and scrolls back to the top. For a container with more than one page of children, the closing bracket appears only after every page has been fetched.

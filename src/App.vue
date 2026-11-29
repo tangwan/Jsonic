@@ -28,7 +28,7 @@ const zh = {
   inGroup: '所属分组', about: '关于', cancel: '取消', ok: '确定',
   fmt: '格式化', unescFmt: '去转义', compact: '压缩', collapse: '折叠', expand: '展开', copyJson: '复制',
   copyTip: '把当前标签的完整 JSON 格式化后复制到剪贴板', searchPh: '搜索 key / 值,回车定位下一个', regex: '正则', ignoreCase: '忽略大小写', prev: '上一个', next: '下一个',
-  sendCurl: '发送请求', follow: '跟随重定向', saveReq: '保存请求',
+  sendCurl: '发送请求', saveReq: '保存请求',
   inputPh: '粘贴 JSON / 带转义的 JSON / curl 命令 / http(s) 地址,然后点「格式化」「去转义」或「发送请求」;也可以把文件拖进窗口', splitTip: '按住拖动调整两侧宽度(30% ~ 70%)',
   rawNote: '\n\n(只预览开头 64KB。再点「格式化」可回到树视图,点「复制」可复制完整的单行结果)',
   syntaxErr: 'JSON 有语法错误:', emptyHint: '拖入文件、粘贴 JSON 或发送请求,结果会显示在这里。',
@@ -59,7 +59,7 @@ const en: typeof zh = {
   inGroup: 'Group', about: 'About', cancel: 'Cancel', ok: 'OK',
   fmt: 'Format', unescFmt: 'Unescape', compact: 'Minify', collapse: 'Collapse', expand: 'Expand', copyJson: 'Copy',
   copyTip: 'Format the full JSON of the current tab and copy it to the clipboard', searchPh: 'Search keys / values, Enter for next', regex: 'Regex', ignoreCase: 'Ignore case', prev: 'Previous', next: 'Next',
-  sendCurl: 'Send request', follow: 'Follow redirects', saveReq: 'Save request',
+  sendCurl: 'Send request', saveReq: 'Save request',
   inputPh: 'Paste JSON / escaped JSON / a curl command / an http(s) URL, then click "Format", "Unescape" or "Send request"; or drop a file into the window', splitTip: 'Drag to resize both sides (30% ~ 70%)',
   rawNote: '\n\n(Only the first 64KB is previewed. Click "Format" to return to the tree view, or "Copy" to copy the full single-line result)',
   syntaxErr: 'JSON syntax error:', emptyHint: 'Drop a file, paste JSON or send a request; the result shows up here.',
@@ -325,7 +325,7 @@ async function pasteOpen() {
 async function request(spec: Spec, label: string) {
   say(tr.value.requesting)
   try {
-    await adopt(await invoke<DocR>('open_request', { spec, follow: settings.follow, label }))
+    await adopt(await invoke<DocR>('open_request', { spec, follow: true, label })) // 请求始终跟随重定向
   } catch (e) { say(String(e), false) }
 }
 /** 输入区里是一个 http(s) 地址:按 GET 发送,不带请求头和请求体 */
@@ -437,7 +437,8 @@ async function copyNode(n: Node) {
 function step(dir: 1 | -1) {
   const t = tab.value
   // 还没搜过、被折叠清掉了,或者改了关键词 / 正则 / 忽略大小写:旧结果作废,先搜一次
-  if (!t?.hits.length || t.searched !== searchKey()) return doSearch(dir)
+  // 关键词清空了也要走搜索,由它清掉旧的高亮
+  if (!query.value.trim() || !t?.hits.length || t.searched !== searchKey()) return doSearch(dir)
   const i = t.hitPos + dir
   if (i < 0 || i >= t.hits.length) return say(tr.value.hitEnd(dir > 0))
   void goto(t, i, query.value.trim())
@@ -532,7 +533,7 @@ function deleteGroup(g: string) {
 
 // ---------- 设置:主题与主题色 ----------
 const ACCENTS = ['#ff8b66', '#fe2857', '#b99bf8', '#57c794', '#3574f0']
-const settings = reactive({ mode: 'system', acc: ACCENTS[0], follow: true, lang: 'zh' as 'zh' | 'en' })
+const settings = reactive({ mode: 'system', acc: ACCENTS[0], lang: 'zh' as 'zh' | 'en' })
 const showSettings = ref(false)
 const sysDark = matchMedia('(prefers-color-scheme: dark)')
 function applySettings() {
@@ -613,9 +614,8 @@ onMounted(async () => {
         <button @click="expandOneLevel" :disabled="!tab?.docId">{{ tr.expand }}</button>
         <button @click="copyJson" :disabled="!tab?.docId" :title="tr.copyTip">{{ tr.copyJson }}</button>
         <button @click="send">{{ tr.sendCurl }}</button>
-        <input v-model="settings.follow" id="follow" type="checkbox" @change="applySettings"><label for="follow" class="dim">{{ tr.follow }}</label>
         <button @click="saveCurrent">{{ tr.saveReq }}</button>
-        <input v-model="query" class="grow" :placeholder="tr.searchPh" @keydown.enter.prevent="doSearch($event.shiftKey ? -1 : 1)">
+        <input v-model="query" class="grow" :placeholder="tr.searchPh" @keydown.enter.prevent="step($event.shiftKey ? -1 : 1)">
         <label class="dim"><input v-model="regexOn" type="checkbox"> {{ tr.regex }}</label>
         <label class="dim"><input v-model="ignoreOn" type="checkbox"> {{ tr.ignoreCase }}</label>
         <button @click="step(-1)">{{ tr.prev }}</button><button @click="step(1)">{{ tr.next }}</button>
