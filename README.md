@@ -1,15 +1,19 @@
 <p align="center">
+  <b>简体中文</b> · <a href="./README.en.md">English</a>
+</p>
+
+<p align="center">
   <img src="./assets/readme/hero.svg" width="100%" alt="Jsonic:用 Rust 和 Tauri 2 编写的低内存、低 CPU 的大 JSON 格式化工具,展开哪里才读哪里">
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="许可证 Apache-2.0">
-  <img src="https://img.shields.io/badge/version-0.1.0%20%C2%B7%20%E5%8E%9F%E5%9E%8B%E9%98%B6%E6%AE%B5-orange" alt="版本 0.1.0,原型阶段">
-  <img src="https://img.shields.io/badge/platform-macOS%20tested%20%7C%20Windows%20untested-inactive" alt="平台:macOS 已验证,Windows 未测试">
+  <img src="https://img.shields.io/badge/version-0.2.0-orange" alt="版本 0.2.0">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue" alt="平台:macOS 与 Windows">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="基于 Rust 和 Tauri 2 构建">
 </p>
 
-![Jsonic 界面预览(深色主题,示例数据):上面是工具栏和搜索栏,左边是粘贴原始 JSON 的输入区,右边是展开后的树,容器用加减号方块折叠和展开,展开的容器带结束括号](./assets/readme/screenshot-dark.png)
+![Jsonic 界面预览(深色主题,示例数据):顶部一行是工具栏,依次是格式化、去转义、压缩、折叠、展开、复制、发送请求、跟随重定向、保存请求和搜索框;下面左边是输入区,右边是展开后的树,容器用加减号方块折叠和展开,展开的容器带结束括号;底部状态栏显示首屏耗时、文件名和大小](./assets/readme/screenshot-dark.png)
 
 ## 它是什么
 
@@ -43,19 +47,32 @@ Jsonic 是一个桌面端的 JSON 查看与格式化工具。把一段 JSON 粘�
 
 ## 功能
 
-- **格式化**:粘贴 JSON 一键展开成树;被当成字符串包起来的多层转义 JSON 会自动去转义(最多 5 层)。
-- **发请求**:输入 URL 发 GET,或者直接粘贴一条 curl 命令。非 GET 请求会先让你确认。响应边下载边写入文件,不占内存。
-- **保存请求**:请求可以按分组保存,下次点一下就重新发送并刷新结果。
+- **一个输入区**:粘贴 JSON、带转义的 JSON、curl 命令或一个 http(s) 地址,都在这里。「格式化」「去转义」「发送请求」「保存请求」都针对输入区的内容。
+- **格式化**:把输入区的 JSON 展开成树。被当成字符串包起来的多层转义 JSON 会自动去转义(最多 5 层)。单行视图下点它回到树视图。
+- **去转义**:只把输入区里包在字符串中的转义 JSON 剥出来,结果放回输入区,不展开。要展开成树,再点「格式化」。
+- **发请求**:输入区是一个 http(s) 地址就按 GET 发送,是一条 curl 命令就按命令发送,都点「发送请求」。非 GET 请求会先让你确认。响应边下载边写入文件,不占内存。「跟随重定向」是工具栏上的一个复选框。
+- **保存请求**:请求可以按分组保存。点左侧保存的请求,地址或 curl 命令会填回输入区,再点「发送请求」才会发送。
 - **按需加载**:树每次只取一页 200 行,滚到底部自动加载下一页。「展开」每次往下展开一层,节点总数超过 20 万会停下并提示。
 - **折叠**:点对象或数组前面的加减号方块展开和折叠,「折叠」一次收起全部并回到顶部。子项超过一页的容器,要等后面的分页都取完才显示结束括号。
 - **搜索**:按字面量、正则或忽略大小写搜索。回车或「下一个」跳到下一处,Shift+回车或「上一个」跳到上一处。折叠着的内容也能搜到,跳转时会自动展开它所在的路径。改了关键词或搜索选项之后,再点「上一个 / 下一个」会按新条件重新搜索。
-- **复制与压缩**:复制格式化后的 JSON,或压缩成单行。结果不超过 50 MB 时进剪贴板,更大的只保存到文件。压缩之后,「复制 JSON」复制的是压缩后的单行结果。
+- **压缩**:把结果区换成单行视图,不写剪贴板。单行视图只预览开头 64 KB。
+- **复制**:把格式化后的 JSON 写进剪贴板;单行视图下复制的是完整的单行结果。结果不超过 50 MB 时进剪贴板,更大的只保存到文件。
 - **复制单个节点**:鼠标在某个对象或数组那一行上停 1 秒,行尾出现「复制」,点它只复制这一个节点的完整 JSON,不需要先展开。
 - **界面**:简体中文 / 英文切换、多标签、深色 / 浅色 / 跟随系统、5 种主题色、可拖动的分割线,会记住上次的窗口大小。设置里能查看版本号和项目主页。
 
-## 从源码构建
+## 安装
 
-目前还没有发布安装包,需要自己构建。
+到 [Releases](https://github.com/tangwan/Jsonic/releases/latest) 下载安装包:
+
+- **macOS(Apple 芯片)**:`.dmg`。没有 Intel 芯片 Mac 的安装包。
+- **Windows**:`.msi` 或 `.exe` 安装程序。
+
+安装包没有签名,两个系统第一次打开都会拦截:
+
+- macOS:在「应用程序」里右键点 Jsonic,选「打开」。
+- Windows:出现「已保护你的电脑」时,点「更多信息」,再点「仍要运行」。
+
+## 从源码构建
 
 **准备环境**:安装 [Rust](https://rustup.rs/) 和 [Node.js](https://nodejs.org/)(自带 npm)。macOS 需要 Xcode 命令行工具;Windows 需要 Visual Studio 的 C++ 生成工具和 WebView2。
 
@@ -75,9 +92,8 @@ Windows 上双击 `build.bat` 和 `start.bat`,作用相同。
 
 ## 已知限制
 
-项目还在原型阶段,下面这些是使用前应该知道的:
+下面这些是使用前应该知道的:
 
-- **只在 macOS 上验证过。** Windows 的构建脚本和图标已经准备好,但没有在 Windows 上编译和运行过。
 - **只能查看,不能编辑。** 改了 JSON 之后需要重新打开。
 - **大文件上的搜索定位较慢。** 搜索本身是通读一遍文件,之后每跳到一处命中都要重新定位一次,目标越靠后越慢。
 - **落在分隔符上的搜索命中没有对应的行。** 括号、逗号、冒号上命中的那一处会提示「没有对应的树节点」,按「下一个」继续跳。
@@ -96,10 +112,11 @@ Windows 上双击 `build.bat` 和 `start.bat`,作用相同。
 - `scripts/`:构建脚本与内存测量脚本
 - `assets/readme/`:README 用图
 
-运行测试:
+运行测试:`cargo test --workspace` 测核心库,`npm test` 测界面里不依赖界面的判断逻辑。
 
 ```bash
 cargo test --workspace
+npm test
 ```
 
 ## 许可证

@@ -82,7 +82,8 @@ struct Doc {
 }
 
 fn ms(d: std::time::Duration) -> f64 {
-    (d.as_secs_f64() * 1000.0 * 100.0).round() / 100.0
+    // 耗时只报到整数毫秒
+    (d.as_secs_f64() * 1000.0).round()
 }
 
 fn kind_name(src: &[u8], at: usize) -> &'static str {
@@ -183,7 +184,7 @@ fn add(
         error,
         unescape_layers,
         status,
-        elapsed_ms: (elapsed_ms + ms(t.elapsed())) * 100.0 / 100.0,
+        elapsed_ms: (elapsed_ms + ms(t.elapsed())).round(),
     }
 }
 
@@ -236,17 +237,25 @@ fn open_text(
     docs: State<'_, Mutex<Docs>>,
     text: String,
     label: String,
-    force_unescape: bool,
 ) -> Result<Doc, String> {
     let mut docs = docs.lock().unwrap();
     let (bytes, layers) = unescape_layers(text.as_bytes());
-    if layers == 0 && force_unescape {
-        return Err("这段文本不是带转义的 JSON 字符串(如果它已经是 JSON,直接点「格式化」)".into());
-    }
     map_bytes(&app, &mut docs, &bytes, label, None, 0.0).map(|mut d| {
         d.unescape_layers = layers;
         d
     })
+}
+
+/// 只去转义、不打开文档:把去掉转义后的文本原样还给界面。输入不是「被当成字符串包起来的 JSON」时报错。
+#[tauri::command]
+fn unescape_text(text: String) -> Result<Value, String> {
+    let (bytes, layers) = unescape_layers(text.as_bytes());
+    if layers == 0 {
+        return Err("输入区的内容不是带转义的 JSON 字符串".into());
+    }
+    let text = String::from_utf8(bytes.into_owned())
+        .map_err(|_| "去转义后的内容不是合法的 UTF-8".to_string())?;
+    Ok(serde_json::json!({ "text": text, "layers": layers }))
 }
 
 /// 发送请求(GET 或 curl),响应体边下载边写入临时文件。
@@ -354,6 +363,7 @@ fn doc_format(
     id: u32,
     indent: String,
     compact: bool,
+    copy: bool,
 ) -> Result<Value, String> {
     let docs = docs.lock().unwrap();
     let mmap = docs.maps.get(&id).ok_or("文档已关闭")?;
@@ -379,7 +389,8 @@ fn doc_format(
     let mut head = vec![0u8; 64 << 10];
     let n = f.read(&mut head).map_err(|e| e.to_string())?;
     let preview = String::from_utf8_lossy(&head[..n]).into_owned();
-    let copied = if size <= CLIPBOARD_LIMIT {
+    // 「压缩」只要预览,不进剪贴板;「复制」才写剪贴板
+    let copied = if copy && size <= CLIPBOARD_LIMIT {
         let mut text = String::new();
         std::fs::File::open(&path)
             .map_err(|e| e.to_string())?
@@ -534,6 +545,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             open_path,
             open_text,
+            unescape_text,
             open_request,
             parse_curl_cmd,
             doc_rows,

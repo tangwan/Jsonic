@@ -3,6 +3,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { formatAction } from './formatAction'
 
 type Row = { index: number; key: string | null; kind: string; start: number; preview: string }
 type Node = { row: Row; depth: number; children: Node[] | null; more: boolean; open: boolean; loading: boolean }
@@ -10,8 +11,8 @@ type DocR = { id: number; label: string; bytes: number; root_kind: string; conta
 type Spec = { method: string; url: string; headers: [string, string][]; body: string | null }
 type Saved = { id: number; name: string; group: string; kind: 'GET' | 'CURL'; url: string; curl: string }
 type Tab = {
-  docId: number; title: string; bytes: number; root: Node | null; input: string; url: string; error: string | null
-  compact: string | null; hits: number[]; hitPos: number; searched: string; hitStarts: Set<number>; curStart: number; truncated: boolean
+  docId: number; title: string; bytes: number; root: Node | null; input: string; error: string | null
+  compact: string | null; opened: string; hits: number[]; hitPos: number; searched: string; hitStarts: Set<number>; curStart: number; truncated: boolean
 }
 
 const PAGE = 200
@@ -25,28 +26,28 @@ const zh = {
   noGroups: '还没有分组。保存请求时会自动创建。', delGroup: (g: string, u: string) => `删除分组「${g}」?组内请求将移到「${u}」`,
   groupExists: (name: string) => `分组「${name}」已存在`, nameEmpty: '名称不能为空', savedTo: (g: string) => `已保存到「${g}」`,
   inGroup: '所属分组', about: '关于', cancel: '取消', ok: '确定',
-  fmt: '格式化', unescFmt: '去转义 + 格式化', compact: '压缩', collapse: '折叠', expand: '展开', copyJson: '复制 JSON',
+  fmt: '格式化', unescFmt: '去转义', compact: '压缩', collapse: '折叠', expand: '展开', copyJson: '复制',
   copyTip: '把当前标签的完整 JSON 格式化后复制到剪贴板', searchPh: '搜索 key / 值,回车定位下一个', regex: '正则', ignoreCase: '忽略大小写', prev: '上一个', next: '下一个',
-  sendGet: '发送 GET', sendCurl: 'CURL发送', follow: '跟随重定向', saveReq: '保存请求',
-  inputPh: '粘贴 JSON / 带转义的 JSON / curl 命令,然后点「格式化」;也可以把文件拖进窗口', splitTip: '按住拖动调整两侧宽度(30% ~ 70%)',
-  rawNote: '\n\n(只预览开头 64KB,完整结果已复制到剪贴板或保存到文件。再点「格式化」可回到树视图)',
+  sendCurl: '发送请求', follow: '跟随重定向', saveReq: '保存请求',
+  inputPh: '粘贴 JSON / 带转义的 JSON / curl 命令 / http(s) 地址,然后点「格式化」「去转义」或「发送请求」;也可以把文件拖进窗口', splitTip: '按住拖动调整两侧宽度(30% ~ 70%)',
+  rawNote: '\n\n(只预览开头 64KB。再点「格式化」可回到树视图,点「复制」可复制完整的单行结果)',
   syntaxErr: 'JSON 有语法错误:', emptyHint: '拖入文件、粘贴 JSON 或发送请求,结果会显示在这里。',
   theme: '主题', lang: '语言', modes: { light: '浅色', dark: '深色', system: '跟随系统' } as Record<string, string>, accentTitle: '主题色',
   // 运行中的提示
-  unescResult: '去转义结果', pasted: '粘贴内容', firstScreen: (ms: number) => ` · 首屏 ${ms} ms`, unescN: (n: number) => ` · 去转义 ${n} 层`,
+  unescaped: (n: number) => `已去掉 ${n} 层转义,结果放回了输入区;点「格式化」可以展开成树`, pasted: '粘贴内容', firstScreen: (ms: number) => `首屏 ${ms} ms`, unescN: (n: number) => `去转义 ${n} 层`,
   expandConfirm: (total: number, budget: number) => `已经有 ${total} 个节点,超过 ${budget} 个的建议上限,全部展开会明显增加内存占用。\n仍要继续吗?`,
   expanding: '正在展开…', expandStop: (budget: number, total: number) => `节点数超过 ${budget} 个的上限,已停下,共 ${total} 个节点。再点一次可以继续。`,
   expandLevel: (level: number, total: number) => `已展开到第 ${level} 层,共 ${total} 个节点`, expandAll: (total: number) => `已经全部展开,共 ${total} 个节点`,
   backToTree: '已回到树视图', alreadyTree: '当前内容已经是格式化的树视图', needInput: '请先粘贴 JSON 文本,或打开一个文件',
-  requesting: '请求中…', badUrl: '请输入 http(s):// 开头的 URL', noCurl: '输入区里没有 curl 命令',
+  requesting: '请求中…', needRequest: '请输入 http(s):// 开头的地址,或粘贴 curl 命令', noCurl: '输入区里没有 curl 命令',
   confirmMethod: (m: string, url: string) => `这是一个 ${m} 请求,确定要发送吗?\n${url}`,
-  compacting: '压缩中…', formatting: '格式化中…', noContent: '当前标签没有 JSON 内容',
+  compacting: '压缩中…', formatting: '格式化中…', minified: (size: string, ms: string) => `已压缩为单行 · ${size} · ${ms} ms`, noContent: '当前标签没有 JSON 内容',
   copy: '复制', nodeCopied: (size: string) => `已复制这个节点 · ${size}`,
   copied: (c: boolean, size: string, ms: string) => `已${c ? '压缩为单行并' : '格式化并'}复制到剪贴板 · ${size} · ${ms} ms`,
   tooBig: (size: string, path: string) => `结果 ${size} 超过 50MB,没有进剪贴板,已保存到 ${path}`,
   searching: '搜索中…', hitEnd: (last: boolean): string => last ? '已经是最后一处了' : '已经是第一处了', notFound: (q: string, ms: number) => `没有找到「${q}」· ${ms} ms`, hitTrunc: '(结果过多已截断)',
   noNode: (i: number) => `第 ${i} 处没有对应的树节点(可能落在分隔符上)`, hitFound: (q: string, text: string, ms?: number) => `「${q}」${text}${ms !== undefined ? ` · ${ms} ms` : ''}`,
-  askNeedInput: '请先输入 URL,或在输入区粘贴 curl 命令', saveCurl: '保存 curl 请求', saveGET: '保存 GET 请求',
+  askNeedInput: '请先在输入区输入 http(s) 地址,或粘贴 curl 命令', saveCurl: '保存 curl 请求', saveGET: '保存 GET 请求',
 }
 const en: typeof zh = {
   ungrouped: 'Ungrouped', blank: 'New tab',
@@ -56,27 +57,27 @@ const en: typeof zh = {
   noGroups: 'No groups yet. One is created when you save a request.', delGroup: (g: string, u: string) => `Delete group "${g}"? Its requests move to "${u}"`,
   groupExists: (name: string) => `Group "${name}" already exists`, nameEmpty: 'Name cannot be empty', savedTo: (g: string) => `Saved to "${g}"`,
   inGroup: 'Group', about: 'About', cancel: 'Cancel', ok: 'OK',
-  fmt: 'Format', unescFmt: 'Unescape + Format', compact: 'Minify', collapse: 'Collapse', expand: 'Expand', copyJson: 'Copy JSON',
+  fmt: 'Format', unescFmt: 'Unescape', compact: 'Minify', collapse: 'Collapse', expand: 'Expand', copyJson: 'Copy',
   copyTip: 'Format the full JSON of the current tab and copy it to the clipboard', searchPh: 'Search keys / values, Enter for next', regex: 'Regex', ignoreCase: 'Ignore case', prev: 'Previous', next: 'Next',
-  sendGet: 'Send GET', sendCurl: 'Send cURL', follow: 'Follow redirects', saveReq: 'Save request',
-  inputPh: 'Paste JSON / escaped JSON / a curl command, then click "Format"; or drop a file into the window', splitTip: 'Drag to resize both sides (30% ~ 70%)',
-  rawNote: '\n\n(Only the first 64KB is previewed. The full result was copied to the clipboard or saved to a file. Click "Format" to return to the tree view)',
+  sendCurl: 'Send request', follow: 'Follow redirects', saveReq: 'Save request',
+  inputPh: 'Paste JSON / escaped JSON / a curl command / an http(s) URL, then click "Format", "Unescape" or "Send request"; or drop a file into the window', splitTip: 'Drag to resize both sides (30% ~ 70%)',
+  rawNote: '\n\n(Only the first 64KB is previewed. Click "Format" to return to the tree view, or "Copy" to copy the full single-line result)',
   syntaxErr: 'JSON syntax error:', emptyHint: 'Drop a file, paste JSON or send a request; the result shows up here.',
   theme: 'Theme', lang: 'Language', modes: { light: 'Light', dark: 'Dark', system: 'System' }, accentTitle: 'Accent color',
-  unescResult: 'Unescaped result', pasted: 'Pasted text', firstScreen: (ms: number) => ` · first screen ${ms} ms`, unescN: (n: number) => ` · unescaped ${n} layer${n > 1 ? 's' : ''}`,
+  unescaped: (n: number) => `Removed ${n} layer${n > 1 ? 's' : ''} of escaping; the result is back in the input area. Click 'Format' to expand it into a tree`, pasted: 'Pasted text', firstScreen: (ms: number) => `first screen ${ms} ms`, unescN: (n: number) => `unescaped ${n} layer${n > 1 ? 's' : ''}`,
   expandConfirm: (total: number, budget: number) => `There are already ${total} nodes, above the recommended limit of ${budget}. Expanding everything will noticeably increase memory usage.\nContinue anyway?`,
   expanding: 'Expanding…', expandStop: (budget: number, total: number) => `Stopped at the limit of ${budget} nodes, ${total} nodes in total. Click again to continue.`,
   expandLevel: (level: number, total: number) => `Expanded to level ${level}, ${total} nodes in total`, expandAll: (total: number) => `Fully expanded, ${total} nodes in total`,
   backToTree: 'Back to tree view', alreadyTree: 'This content is already shown as a formatted tree', needInput: 'Paste some JSON text, or open a file first',
-  requesting: 'Requesting…', badUrl: 'Enter a URL starting with http(s)://', noCurl: 'The input area has no curl command',
+  requesting: 'Requesting…', needRequest: 'Enter a URL starting with http(s)://, or paste a curl command', noCurl: 'The input area has no curl command',
   confirmMethod: (m: string, url: string) => `This is a ${m} request. Send it?\n${url}`,
-  compacting: 'Minifying…', formatting: 'Formatting…', noContent: 'The current tab has no JSON content',
+  compacting: 'Minifying…', formatting: 'Formatting…', minified: (size: string, ms: string): string => `Minified to a single line · ${size} · ${ms} ms`, noContent: 'The current tab has no JSON content',
   copy: 'Copy', nodeCopied: (size: string) => `Node copied · ${size}`,
   copied: (c: boolean, size: string, ms: string) => `${c ? 'Minified' : 'Formatted'} and copied to clipboard · ${size} · ${ms} ms`,
   tooBig: (size: string, path: string) => `The result (${size}) exceeds 50MB, so it was not copied to the clipboard. Saved to ${path}`,
   searching: 'Searching…', hitEnd: (last: boolean) => last ? 'This is the last match' : 'This is the first match', notFound: (q: string, ms: number) => `No match for "${q}" · ${ms} ms`, hitTrunc: ' (too many results, truncated)',
   noNode: (i: number) => `Match ${i} has no tree node (it may fall on a delimiter)`, hitFound: (q: string, text: string, ms?: number) => `"${q}" ${text}${ms !== undefined ? ` · ${ms} ms` : ''}`,
-  askNeedInput: 'Enter a URL, or paste a curl command into the input area first', saveCurl: 'Save curl request', saveGET: 'Save GET request',
+  askNeedInput: 'Enter an http(s) URL or paste a curl command into the input area first', saveCurl: 'Save curl request', saveGET: 'Save GET request',
 }
 const L = { zh, en }
 /** 每种语言用自己的文字写出来的名字,不随界面语言变化 */
@@ -97,7 +98,7 @@ const tabs = ref<Tab[]>([])
 const cur = ref(0)
 const tab = computed(() => tabs.value[cur.value])
 function blankTab(): Tab {
-  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', url: '', error: null, compact: null, hits: [], hitPos: -1, searched: '', hitStarts: new Set<number>(), curStart: -1, truncated: false })
+  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', error: null, compact: null, opened: '', hits: [], hitPos: -1, searched: '', hitStarts: new Set<number>(), curStart: -1, truncated: false })
 }
 function makeNode(row: Row, depth: number): Node { // 与原型一致:前两层(根和它的直接子项)默认展开
   return reactive({ row, depth, children: null, more: true, open: depth < 2, loading: false }) }
@@ -126,11 +127,14 @@ async function adopt(d: DocR, keepTitle = false) {
   if (t.docId && t.docId !== d.id) invoke('close_document', { id: t.docId }).catch(() => {})
   t.docId = d.id; t.title = keepTitle ? t.title : d.label; t.bytes = d.bytes; t.root = root
   t.error = d.error; t.compact = null
+  // 记下这份文档打开时输入区里的内容,之后「格式化」靠它判断输入区有没有变过
+  t.opened = t.input
   resetHits(t)
   await expandShallow(t, root.children)
   rebuild(); nextTick(resetScroll)
-  const extra = d.error ? '' : tr.value.firstScreen(d.elapsed_ms) + (d.unescape_layers ? tr.value.unescN(d.unescape_layers) : '')
-  say(`${d.label} · ${fmtBytes(d.bytes)}${extra}`, !d.error)
+  // 状态栏右侧已经在显示标题和大小,这里只报首屏耗时,不再把地址或文件名重复一遍
+  const extra = d.error ? '' : [tr.value.firstScreen(d.elapsed_ms), d.unescape_layers ? tr.value.unescN(d.unescape_layers) : ''].filter(Boolean).join(' · ')
+  say(extra, !d.error)
 }
 
 // ---------- 可见行(虚拟滚动) ----------
@@ -291,34 +295,51 @@ function collapseAll() {
 async function openPath(path: string) {
   try { await adopt(await invoke<DocR>('open_path', { path })) } catch (e) { say(String(e), false) }
 }
-async function pasteOpen(force: boolean) {
+/** 「去转义」:只把输入区里包在字符串中的 JSON 剥出来,结果放回输入区,不展开成树 */
+async function unescapeInput() {
   const t = tab.value
-  // 压缩视图下点「格式化」或「去转义 + 格式化」= 回到树视图
-  if (t.compact !== null && !t.input.trim()) {
+  if (!t.input.trim()) return say(tr.value.needInput, false)
+  try {
+    const r = await invoke<{ text: string; layers: number }>('unescape_text', { text: t.input })
+    t.input = r.text
+    say(tr.value.unescaped(r.layers))
+  } catch (e) { say(String(e), false) }
+}
+async function pasteOpen() {
+  const t = tab.value
+  // 压缩视图下点「格式化」,输入区没变过 = 回到树视图。要先判断这一条:
+  // 通过请求打开的文档,输入区里是地址,下面的拦截会让它回不到树视图
+  if (formatAction(t) === 'tree') {
     t.compact = null
     rebuild()
     await nextTick(resetScroll)
     return say(tr.value.backToTree)
   }
+  // 输入区里是地址或 curl 命令时不去解析,它们归「发送请求」管;否则粘贴进来会立刻报语法错误并顶掉正在看的内容
+  if (/^(https?:\/\/|curl\s)/i.test(t.input.trim())) return
   if (!t.input.trim()) return say(t.docId ? tr.value.alreadyTree : tr.value.needInput, false)
   try {
-    await adopt(await invoke<DocR>('open_text', { text: t.input, label: force ? tr.value.unescResult : tr.value.pasted, forceUnescape: force }))
+    await adopt(await invoke<DocR>('open_text', { text: t.input, label: tr.value.pasted }))
   } catch (e) { say(String(e), false) }
 }
 async function request(spec: Spec, label: string) {
   say(tr.value.requesting)
   try {
     await adopt(await invoke<DocR>('open_request', { spec, follow: settings.follow, label }))
-    tab.value.url = spec.url
   } catch (e) { say(String(e), false) }
 }
-async function sendGet() {
-  const u = tab.value.url.trim()
-  if (!/^https?:\/\//.test(u)) return say(tr.value.badUrl, false)
-  await request({ method: 'GET', url: u, headers: [], body: null }, `GET ${u}`)
+/** 输入区里是一个 http(s) 地址:按 GET 发送,不带请求头和请求体 */
+async function sendGet(url: string) {
+  await request({ method: 'GET', url, headers: [], body: null }, `GET ${url}`)
+}
+/** 「发送请求」:输入区是 http(s) 地址就发 GET,是 curl 命令就按命令发 */
+async function send() {
+  const input = tab.value.input.trim()
+  if (/^https?:\/\//.test(input)) return sendGet(input)
+  if (/^\s*curl\s/i.test(input)) return sendCurl(input)
+  return say(tr.value.needRequest, false)
 }
 async function sendCurl(text: string) {
-  if (!/^\s*curl\s/i.test(text)) return say(tr.value.noCurl, false)
   let spec: Spec
   try { spec = await invoke<Spec>('parse_curl_cmd', { text }) } catch (e) { return say(String(e), false) }
   if (spec.method !== 'GET' && !confirm(tr.value.confirmMethod(spec.method, spec.url))) return
@@ -354,18 +375,30 @@ function startDrag(e: PointerEvent) {
 }
 
 // ---------- 格式化结果:复制 / 压缩 ----------
-async function format(compact: boolean) {
+/** 把当前文档格式化(或压缩成单行)。copy 为 true 时写进剪贴板。出错时提示并返回 null。 */
+async function runFormat(compact: boolean, copy: boolean) {
   const t = tab.value
-  if (!t?.docId) return say(tr.value.noContent, false)
-  // 压缩视图下,「复制 JSON」复制的也是压缩后的单行结果
-  compact = compact || t.compact !== null
+  if (!t?.docId) { say(tr.value.noContent, false); return null }
   say(compact ? tr.value.compacting : tr.value.formatting)
   try {
-    const r = await invoke<{ path: string; size: number; copied: boolean; preview: string; elapsed_ms: string }>('doc_format', { id: t.docId, indent: '2', compact })
-    const size = fmtBytes(r.size)
-    if (compact) t.compact = r.preview
-    say(r.copied ? tr.value.copied(compact, size, r.elapsed_ms) : tr.value.tooBig(size, r.path), r.copied)
-  } catch (e) { say(String(e), false) }
+    return await invoke<{ path: string; size: number; copied: boolean; preview: string; elapsed_ms: string }>('doc_format', { id: t.docId, indent: '2', compact, copy })
+  } catch (e) { say(String(e), false); return null }
+}
+/** 「压缩」:把结果区换成单行视图,不动剪贴板 */
+async function minify() {
+  const t = tab.value
+  const r = await runFormat(true, false)
+  if (!r || !t) return
+  t.compact = r.preview
+  say(tr.value.minified(fmtBytes(r.size), r.elapsed_ms))
+}
+/** 「复制」:格式化后写进剪贴板;压缩视图下复制的是压缩后的单行结果 */
+async function copyJson() {
+  const compact = tab.value?.compact !== null
+  const r = await runFormat(compact, true)
+  if (!r) return
+  const size = fmtBytes(r.size)
+  say(r.copied ? tr.value.copied(compact, size, r.elapsed_ms) : tr.value.tooBig(size, r.path), r.copied)
 }
 
 // ---------- 搜索 ----------
@@ -452,10 +485,8 @@ const groupList = computed(() => [...new Set([...store.groups, ...store.requests
 const reqsOf = (g: string) => store.requests.filter(r => (isUngrouped(r.group) && isUngrouped(g)) || r.group === g)
 async function pick(r: Saved) {
   selectedReq.value = r.id
-  tab.value.url = r.url
-  tab.value.input = r.curl
-  if (r.kind === 'GET') await sendGet()
-  else await sendCurl(r.curl)
+  // 只把内容填进输入区,不自动发送;要发得自己点「发送请求」
+  tab.value.input = r.kind === 'GET' ? r.url : r.curl
 }
 
 // ---------- 弹窗(保存请求 / 新建分组 / 重命名 / 修改) ----------
@@ -471,7 +502,7 @@ function modalOk() {
 }
 function saveCurrent() {
   const t = tab.value
-  const input = t.input.trim(), isCurl = /^curl\s/i.test(input), url = t.url.trim()
+  const input = t.input.trim(), isCurl = /^curl\s/i.test(input), url = /^https?:\/\//.test(input) ? input : ''
   if (!isCurl && !/^https?:\/\//.test(url)) return say(tr.value.askNeedInput, false)
   ask(isCurl ? tr.value.saveCurl : tr.value.saveGET, tr.value.reqName, {
     name: isCurl ? '' : url, withGroup: true,
@@ -573,32 +604,26 @@ onMounted(async () => {
         <div class="tab" @click="newTab">＋</div>
       </div>
 
-      <!-- 格式化与搜索 -->
+      <!-- 格式化、复制、发请求、保存请求与搜索 -->
       <div class="bar">
-        <button class="pri" @click="pasteOpen(false)">{{ tr.fmt }}</button>
-        <button @click="pasteOpen(true)">{{ tr.unescFmt }}</button>
-        <button @click="format(true)">{{ tr.compact }}</button>
+        <button class="pri" @click="pasteOpen()">{{ tr.fmt }}</button>
+        <button @click="unescapeInput">{{ tr.unescFmt }}</button>
+        <button @click="minify" :disabled="!tab?.docId">{{ tr.compact }}</button>
         <button @click="collapseAll">{{ tr.collapse }}</button>
         <button @click="expandOneLevel" :disabled="!tab?.docId">{{ tr.expand }}</button>
-        <button @click="format(false)" :disabled="!tab?.docId" :title="tr.copyTip">{{ tr.copyJson }}</button>
+        <button @click="copyJson" :disabled="!tab?.docId" :title="tr.copyTip">{{ tr.copyJson }}</button>
+        <button @click="send">{{ tr.sendCurl }}</button>
+        <input v-model="settings.follow" id="follow" type="checkbox" @change="applySettings"><label for="follow" class="dim">{{ tr.follow }}</label>
+        <button @click="saveCurrent">{{ tr.saveReq }}</button>
         <input v-model="query" class="grow" :placeholder="tr.searchPh" @keydown.enter.prevent="doSearch($event.shiftKey ? -1 : 1)">
         <label class="dim"><input v-model="regexOn" type="checkbox"> {{ tr.regex }}</label>
         <label class="dim"><input v-model="ignoreOn" type="checkbox"> {{ tr.ignoreCase }}</label>
         <button @click="step(-1)">{{ tr.prev }}</button><button @click="step(1)">{{ tr.next }}</button>
       </div>
 
-      <!-- 请求 -->
-      <div class="bar">
-        <input :value="tab?.url" @input="tab && (tab.url = ($event.target as HTMLInputElement).value)" class="grow" placeholder="https://api.example.com/data.json" @keydown.enter.prevent="sendGet">
-        <button class="pri" @click="sendGet">{{ tr.sendGet }}</button>
-        <button @click="sendCurl(tab.input)">{{ tr.sendCurl }}</button>
-        <input v-model="settings.follow" id="follow" type="checkbox" @change="applySettings"><label for="follow" class="dim">{{ tr.follow }}</label>
-        <button @click="saveCurrent">{{ tr.saveReq }}</button>
-      </div>
-
       <!-- 输入区与 JSON 树 -->
       <div ref="splitEl" class="split">
-        <textarea :style="{ flex: 'none', width: split + '%' }" :value="tab?.input" @input="tab && (tab.input = ($event.target as HTMLTextAreaElement).value)" @paste="setTimeout(() => pasteOpen(false), 0)" spellcheck="false" :placeholder="tr.inputPh"></textarea>
+        <textarea :style="{ flex: 'none', width: split + '%' }" :value="tab?.input" @input="tab && (tab.input = ($event.target as HTMLTextAreaElement).value)" @paste="setTimeout(() => pasteOpen(), 0)" spellcheck="false" :placeholder="tr.inputPh"></textarea>
         <div class="splitter" :title="tr.splitTip" @pointerdown="startDrag"></div>
         <section class="pane">
           <pre v-if="tab?.compact !== null" class="raw">{{ tab.compact }}<span class="dim">

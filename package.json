@@ -7,7 +7,8 @@
     "build": "vite build",
     "tauri": "tauri",
     "app:dev": "node scripts/app.mjs dev",
-    "app:build": "node scripts/app.mjs build"
+    "app:build": "node scripts/app.mjs build",
+    "test": "node src/formatAction.check.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
