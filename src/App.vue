@@ -2,8 +2,10 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { formatAction } from './formatAction'
+import { normalizeThemeMode, resolveIsLight, toNativeTheme, type ThemeMode } from './theme'
 
 type Row = { index: number; key: string | null; kind: string; start: number; preview: string }
 type Node = { row: Row; depth: number; children: Node[] | null; more: boolean; open: boolean; loading: boolean }
@@ -13,6 +15,7 @@ type Saved = { id: number; name: string; group: string; kind: 'GET' | 'CURL'; ur
 type Tab = {
   docId: number; title: string; bytes: number; root: Node | null; input: string; error: string | null
   compact: string | null; opened: string; hits: number[]; hitPos: number; searched: string; hitStarts: Set<number>; curStart: number; truncated: boolean
+  status: string; statusOk: boolean
 }
 
 const PAGE = 200
@@ -87,29 +90,32 @@ const tr = computed(() => L[settings.lang])
 const isUngrouped = (g: string) => g === zh.ungrouped || g === en.ungrouped
 const isContainer = (n: Node) => n.row.kind === 'object' || n.row.kind === 'array'
 
-// ---------- 状态栏提示 ----------
-const status = ref('')
-const statusOk = ref(true)
-function say(msg: string, ok = true) { status.value = msg; statusOk.value = ok }
 const fmtBytes = (b: number) => b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(2)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(2)} MB` : `${(b / 1024).toFixed(1)} KB`
 
 // ---------- 标签页 ----------
 const tabs = ref<Tab[]>([])
 const cur = ref(0)
 const tab = computed(() => tabs.value[cur.value])
+// ---------- 状态栏提示(按标签隔离,新建/切换标签互不串扰) ----------
+const status = computed(() => tab.value?.status ?? '')
+const statusOk = computed(() => tab.value?.statusOk ?? true)
+function say(msg: string, ok = true, target: Tab | undefined = tab.value) {
+  if (!target) return
+  target.status = msg
+  target.statusOk = ok
+}
 function blankTab(): Tab {
-  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', error: null, compact: null, opened: '', hits: [], hitPos: -1, searched: '', hitStarts: new Set<number>(), curStart: -1, truncated: false })
+  return reactive({ docId: 0, title: '', bytes: 0, root: null, input: '', error: null, compact: null, opened: '', hits: [], hitPos: -1, searched: '', hitStarts: new Set<number>(), curStart: -1, truncated: false, status: '', statusOk: true })
 }
 function makeNode(row: Row, depth: number): Node { // 与原型一致:前两层(根和它的直接子项)默认展开
   return reactive({ row, depth, children: null, more: true, open: depth < 2, loading: false }) }
-function newTab() { tabs.value.push(blankTab()); cur.value = tabs.value.length - 1; rebuild() }
+function newTab() { tabs.value.push(blankTab()); switchTo(tabs.value.length - 1) }
 async function closeTab(i: number) {
   const t = tabs.value[i]
   if (t.docId) invoke('close_document', { id: t.docId }).catch(() => {})
   tabs.value.splice(i, 1)
   if (!tabs.value.length) return newTab()
-  cur.value = Math.min(i, tabs.value.length - 1)
-  rebuild()
+  switchTo(Math.min(i, tabs.value.length - 1))
 }
 // 启动时就放一个空标签,保证任何一次渲染都有当前标签
 tabs.value.push(blankTab())
@@ -134,7 +140,7 @@ async function adopt(d: DocR, keepTitle = false) {
   rebuild(); nextTick(resetScroll)
   // 状态栏右侧已经在显示标题和大小,这里只报首屏耗时,不再把地址或文件名重复一遍
   const extra = d.error ? '' : [tr.value.firstScreen(d.elapsed_ms), d.unescape_layers ? tr.value.unescN(d.unescape_layers) : ''].filter(Boolean).join(' · ')
-  say(extra, !d.error)
+  say(extra, !d.error, t)
 }
 
 // ---------- 可见行(虚拟滚动) ----------
@@ -279,7 +285,7 @@ async function expandOneLevel() {
   const left = (() => { const rest: Node[] = []; const w = (n: Node) => { if (isContainer(n)) { if (!n.open) rest.push(n); else n.children?.forEach(w) } }; w(t.root); return rest.length })()
   say(stopped
     ? tr.value.expandStop(EXPAND_BUDGET, total)
-    : left ? tr.value.expandLevel(level + 1, total) : tr.value.expandAll(total))
+    : left ? tr.value.expandLevel(level + 1, total) : tr.value.expandAll(total), true, t)
 }
 
 function collapseAll() {
@@ -411,14 +417,14 @@ async function doSearch(dir: 1 | -1) {
   const t = tab.value
   if (!t?.docId) return
   const q = query.value.trim()
-  if (!q) { resetHits(t); rebuild(); return say('') }
-  say(tr.value.searching)
+  if (!q) { resetHits(t); rebuild(); return say('', true, t) }
+  say(tr.value.searching, true, t)
   try {
     const r = await invoke<{ offsets: number[]; truncated: boolean; elapsed_ms: number }>('doc_search', { id: t.docId, query: q, regex: regexOn.value, ignoreCase: ignoreOn.value })
     t.hits = r.offsets; t.searched = searchKey(); t.truncated = r.truncated; t.hitPos = -1; t.hitStarts = new Set<number>(); t.curStart = -1
-    if (!t.hits.length) { rebuild(); return say(tr.value.notFound(q, r.elapsed_ms)) }
+    if (!t.hits.length) { rebuild(); return say(tr.value.notFound(q, r.elapsed_ms), true, t) }
     await goto(t, dir > 0 ? 0 : t.hits.length - 1, q, r.elapsed_ms)
-  } catch (e) { say(String(e), false) }
+  } catch (e) { say(String(e), false, t) }
 }
 /** 应用版本号,来自 Rust 这边 Cargo.toml 里的版本 */
 const version = ref('')
@@ -449,7 +455,7 @@ async function goto(t: Tab, i: number, q: string, ms?: number) {
   const hitText = `${t.hitPos + 1} / ${t.hits.length}${t.truncated ? tv.hitTrunc : ''}`
   try {
     const path = await invoke<{ container: number; index: number; start: number }[]>('doc_locate', { id: t.docId, container: t.root!.row.start, offset: t.hits[i] })
-    if (!path.length) { rebuild(); return say(tv.noNode(t.hitPos + 1)) }
+    if (!path.length) { rebuild(); return say(tv.noNode(t.hitPos + 1), true, t) }
     let node: Node = t.root!
     for (let k = 0; k < path.length; k++) {
       const st = path[k]
@@ -464,8 +470,8 @@ async function goto(t: Tab, i: number, q: string, ms?: number) {
     rebuild()
     await nextTick()
     if (tree.value) tree.value.scrollTop = Math.max(0, (offsetOf(node) - 10) * ROW)
-    say(tv.hitFound(q, hitText, ms))
-  } catch (e) { say(String(e), false) }
+    say(tv.hitFound(q, hitText, ms), true, t)
+  } catch (e) { say(String(e), false, t) }
 }
 const rowClass = (n: Node) => { const t = tab.value; return t.hitStarts.has(n.row.start) ? (n.row.start === t.curStart ? 'row cur' : 'row hit') : 'row' }
 
@@ -533,15 +539,38 @@ function deleteGroup(g: string) {
 
 // ---------- 设置:主题与主题色 ----------
 const ACCENTS = ['#ff8b66', '#fe2857', '#b99bf8', '#57c794', '#3574f0']
-const settings = reactive({ mode: 'system', acc: ACCENTS[0], lang: 'zh' as 'zh' | 'en' })
+const settings = reactive({ mode: 'system' as ThemeMode, acc: ACCENTS[0], lang: 'zh' as 'zh' | 'en' })
 const showSettings = ref(false)
 const sysDark = matchMedia('(prefers-color-scheme: dark)')
+let themeSeq = 0
+function applyDomTheme(isLight: boolean) {
+  document.documentElement.classList.toggle('light', isLight)
+}
+async function syncWindowTheme(mode: ThemeMode) {
+  const seq = ++themeSeq
+  const native = toNativeTheme(mode)
+  if (native !== null) applyDomTheme(resolveIsLight(mode, null, sysDark.matches))
+  try {
+    const win = getCurrentWindow()
+    await win.setTheme(native)
+    if (seq !== themeSeq) return
+    if (mode === 'system') {
+      const actual = await win.theme()
+      if (seq === themeSeq) applyDomTheme(resolveIsLight(mode, actual, sysDark.matches))
+    }
+  } catch {
+    // 非 Tauri 环境(例如直接在浏览器里开发)没有原生窗口,回退到媒体查询
+    if (seq === themeSeq) applyDomTheme(resolveIsLight(mode, null, sysDark.matches))
+  }
+}
 function applySettings() {
-  document.documentElement.classList.toggle('light', settings.mode === 'light' || (settings.mode === 'system' && !sysDark.matches))
   document.documentElement.style.setProperty('--acc', settings.acc)
   localStorage.setItem('jsonic-settings', JSON.stringify(settings))
+  void syncWindowTheme(settings.mode)
 }
-sysDark.addEventListener('change', () => { if (settings.mode === 'system') applySettings() })
+sysDark.addEventListener('change', () => {
+  if (settings.mode === 'system') applyDomTheme(resolveIsLight('system', null, sysDark.matches))
+})
 
 // 给自动化验证用的调试入口:只读地暴露内部状态,不影响功能
 ;(window as any).__jsonicDebug = { tabs, cur, countNodes, rebuild }
@@ -549,6 +578,7 @@ sysDark.addEventListener('change', () => { if (settings.mode === 'system') apply
 // ---------- 启动 ----------
 onMounted(async () => {
   try { Object.assign(settings, JSON.parse(localStorage.getItem('jsonic-settings') || '{}')) } catch { /* 配置损坏则用默认值 */ }
+  settings.mode = normalizeThemeMode(settings.mode)
   if (!ACCENTS.includes(settings.acc)) settings.acc = ACCENTS[0]
   if (settings.lang !== 'en') settings.lang = 'zh'
   applySettings()
@@ -562,6 +592,11 @@ onMounted(async () => {
   try {
     await getCurrentWebview().onDragDropEvent(e => { if (e.payload.type === 'drop' && e.payload.paths.length) void openPath(e.payload.paths[0]) })
   } catch { /* 非 Tauri 环境(例如直接在浏览器里开发)没有拖拽事件 */ }
+  try {
+    await getCurrentWindow().onThemeChanged(({ payload }) => {
+      if (settings.mode === 'system') applyDomTheme(resolveIsLight('system', payload, sysDark.matches))
+    })
+  } catch { /* 非 Tauri 环境没有原生窗口主题变化事件 */ }
   watch(tree, (el, _old, stop) => {
     if (!el) return
     stop()
@@ -655,7 +690,7 @@ onMounted(async () => {
       <div v-if="showSettings" class="settings show" @click.stop>
         <h5>{{ tr.theme }}</h5>
         <div class="seg">
-          <button v-for="m in ['light', 'dark', 'system']" :key="m" :class="{ on: settings.mode === m }" @click="settings.mode = m; applySettings()">{{ tr.modes[m] }}</button>
+          <button v-for="m in ['light', 'dark', 'system'] as const" :key="m" :class="{ on: settings.mode === m }" @click="settings.mode = m; applySettings()">{{ tr.modes[m] }}</button>
         </div>
         <h5>{{ tr.lang }}</h5>
         <div class="seg"><button v-for="l in ['zh', 'en'] as const" :key="l" :class="{ on: settings.lang === l }" @click="settings.lang = l; applySettings()">{{ NATIVE[l] }}</button>

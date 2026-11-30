@@ -1,12 +1,14 @@
 /* Jsonic 界面样式:深浅两套主题用 CSS 变量切换 @author tangwan created on 2026-11-28 */
 :root {
+  color-scheme: dark;
   --bg: #1e222a; --panel: #272c35; --line: #3a4150; --fg: #e6e9ef; --dim: #8b94a7;
   --acc: #ff8b66; --ok: #5ec26a; --err: #e5534b; --key: #8ab4f8; --num: #d19a66; --bool: #c678dd;
-  --str: #98c379; --hit: #5a4a1a; --cur: var(--acc);
+  --str: #98c379; --hit: #433a1d; --cur-mix: 22%;
 }
 :root.light {
+  color-scheme: light;
   --bg: #f7f8fa; --panel: #ffffff; --line: #dfe1e5; --fg: #1f2329; --dim: #6c727e;
-  --key: #3574f0; --str: #0a8a3a; --num: #9a5b00; --bool: #7c3aed; --hit: #fff1c2;
+  --key: #3574f0; --str: #0a8a3a; --num: #9a5b00; --bool: #7c3aed; --hit: #fff1c2; --cur-mix: 16%;
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
@@ -36,7 +38,7 @@ input[type='checkbox'] { accent-color: var(--acc); }
 .sitem .nm2 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mth { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--dim); letter-spacing: .5px; font-weight: 600; }
 .empty { padding: 10px 12px; color: var(--dim); }
-.sfoot { padding: 8px 10px; border-top: 1px solid var(--line); cursor: pointer; color: var(--dim); background: var(--bg); }
+.sfoot { height: 36px; flex: none; display: flex; align-items: center; padding: 0 10px; border-top: 1px solid var(--line); cursor: pointer; color: var(--dim); background: var(--bg); }
 .sfoot:hover, .sfoot.on { color: var(--fg); }
 
 /* 设置面板 */
@@ -78,8 +80,9 @@ textarea { border: 0; resize: none; padding: 10px; outline: none; background: va
 /* 节点上的复制按钮:鼠标在这一行停满 1 秒才出现,贴在这一行最右边 */
 .cp { position: absolute; right: 8px; top: 1px; padding: 0 7px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--acc); font-size: 11px; line-height: 18px; font-family: inherit; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0s 1s; }
 .row:hover .cp { opacity: 1; pointer-events: auto; }
+.rt { padding: 1px 3px; border-radius: 3px; }
 .row.hit > .rt { background: var(--hit); }
-.row.cur > .rt { background: var(--acc); color: #fff; }
+.row.cur > .rt { background: var(--hit); background: color-mix(in srgb, var(--acc) var(--cur-mix), transparent); box-shadow: inset 0 0 0 1px var(--acc); }
 .k { color: var(--key); } .s { color: var(--str); } .n { color: var(--num); } .b { color: var(--bool); }
 .caret { display: inline-block; width: 14px; height: 14px; line-height: 12px; box-sizing: border-box; text-align: center; border: 1px solid transparent; border-radius: 2px; color: var(--dim); cursor: pointer; user-select: none; }
 /* 容器:带边框的 + / − 方块,和 IDE 的树一致 */
@@ -89,7 +92,8 @@ textarea { border: 0; resize: none; padding: 10px; outline: none; background: va
 .notice { padding: 12px; color: var(--dim); }
 .notice.err { color: var(--err); }
 pre.raw { margin: 0; padding: 10px; flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; word-break: break-all; font-family: "JetBrains Mono", Menlo, Consolas, monospace; }
-.status { padding: 8px 10px; border-top: 1px solid var(--line); color: var(--dim); display: flex; gap:16px; flex: none; }
+.status { height: 36px; padding: 0 10px; border-top: 1px solid var(--line); color: var(--dim); display: flex; align-items: center; gap: 16px; flex: none; min-width: 0; overflow: hidden; }
+.status > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status .err { color: var(--err); } .status .okc { color: var(--ok); }
 
 /* 弹窗 */

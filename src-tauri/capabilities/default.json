@@ -2,5 +2,5 @@
   "identifier": "default",
   "description": "主窗口的默认权限:只允许调用应用自己的命令和基础接口",
   "windows": ["main"],
-  "permissions": ["core:default", "clipboard-manager:allow-write-text"]
+  "permissions": ["core:default", "core:window:allow-set-theme", "clipboard-manager:allow-write-text"]
 }
