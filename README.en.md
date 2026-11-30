@@ -69,7 +69,7 @@ Download the installer from [Releases](https://github.com/tangwan/Jsonic/release
 
 The installers are not signed, so both systems block the first launch:
 
-- macOS: in Applications, right-click Jsonic and choose "Open".
+- macOS: after dragging Jsonic into Applications, run `xattr -dr com.apple.quarantine /Applications/Jsonic.app` in Terminal to clear the quarantine attribute, then open it normally.
 - Windows: when "Windows protected your PC" appears, click "More info" and then "Run anyway".
 
 ## Build from source

@@ -69,7 +69,7 @@ Jsonic 是一个桌面端的 JSON 查看与格式化工具。把一段 JSON 粘�
 
 安装包没有签名,两个系统第一次打开都会拦截:
 
-- macOS:在「应用程序」里右键点 Jsonic,选「打开」。
+- macOS:将 Jsonic 拖进「应用程序」后,在终端执行 `xattr -dr com.apple.quarantine /Applications/Jsonic.app` 清除隔离属性,再正常打开。
 - Windows:出现「已保护你的电脑」时,点「更多信息」,再点「仍要运行」。
 
 ## 从源码构建
