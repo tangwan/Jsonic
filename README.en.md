@@ -8,12 +8,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0">
-  <img src="https://img.shields.io/badge/version-0.2.0-orange" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.3.0-orange" alt="Version 0.3.0">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue" alt="Platforms: macOS and Windows">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="Built with Rust and Tauri 2">
 </p>
 
-![Jsonic screenshot (dark theme, sample data, UI shown in Chinese): a single toolbar on top with Format, Unescape, Minify, Collapse, Expand, Copy, Send request, Save request and the search box; below it, the input area on the left and the expanded tree on the right, with plus and minus boxes for folding and closing brackets on expanded containers; the status bar at the bottom shows the first-screen time, the file name and the size](./assets/readme/screenshot-dark.png)
+![Jsonic interface preview (dark theme, sample data, English UI): request groups and Settings on the left sidebar; tabs and a single-row toolbar on top with Format, Unescape, Minify, Collapse, Expand, Copy, Send request, Save request and the search box; the input pane on the left and the expanded JSON tree on the right showing both match highlights and the bordered current match; the bottom status bar aligns with the sidebar footer and shows search progress, file name and size](./assets/readme/screenshot-dark.en.png)
 
 ## What it is
 
@@ -54,11 +54,11 @@ At the core is a read-only JSON scanner in [crates/jsonic-core](crates/jsonic-co
 - **Save requests**: requests can be saved in groups. Click a saved request in the sidebar to put its URL or curl command back into the input area. Nothing is sent until you click "Send request".
 - **Load on demand**: the tree fetches 200 rows per page and loads the next page when you scroll to the bottom. "Expand" opens one more level each time and stops with a notice once the total passes 200,000 nodes.
 - **Fold**: click the plus or minus box in front of an object or array to expand or collapse it. "Collapse" folds everything and scrolls back to the top. For a container with more than one page of children, the closing bracket appears only after every page has been fetched.
-- **Search**: search by literal, regex, or case-insensitively. Enter or "Next" jumps to the next match; Shift+Enter or "Previous" jumps to the previous one. Collapsed content is searchable too, and the path to the match expands automatically. After you change the query or the search options, "Previous" and "Next" run a new search with the new settings.
+- **Search**: search by literal, regex, or case-insensitively. Enter or "Next" jumps to the next match; Shift+Enter or "Previous" jumps to the previous one. Collapsed content is searchable too, and the path to the match expands automatically; the current match uses a soft tint and accent outline so syntax colors remain legible. After you change the query or the search options, "Previous" and "Next" run a new search with the new settings.
 - **Minify**: switch the result area to a single-line view. Nothing goes to the clipboard. The single-line view previews only the first 64 KB.
 - **Copy**: write the formatted JSON to the clipboard. In the single-line view it copies the complete single-line result instead. Results up to 50 MB go to the clipboard; larger ones are saved to a file only.
 - **Copy one node**: rest the mouse on the row of an object or array for 1 second and a "Copy" button appears at the end of the row. Click it to copy that node's complete JSON. You do not need to expand it first.
-- **UI**: English / Simplified Chinese switch, multiple tabs, dark / light / follow system, 5 accent colors, a draggable splitter, and the last window size is remembered. The version number and the project homepage are in Settings.
+- **UI**: English / Simplified Chinese switch, multiple tabs with per-tab status messages, dark / light / follow system (with native window title bar sync), 5 accent colors, a draggable splitter, and the last window size is remembered. The version number and the project homepage are in Settings.
 
 ## Install
 
