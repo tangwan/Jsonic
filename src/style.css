@@ -53,10 +53,16 @@ input[type='checkbox'] { accent-color: var(--acc); }
 .sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
 .sw.on { border-color: var(--fg); }
 
-/* 标签页与工具栏 */
-.tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; flex: none; }
-.tab { padding: 6px 14px; cursor: pointer; border-right: 1px solid var(--line); display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+/* 标签页与工具栏:标签均分宽度,不出现横向滚动;加号固定宽度,始终可点 */
+.tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; overflow: hidden; }
+.tab { flex: 1 1 0; min-width: 0; padding: 6px 8px; cursor: pointer; border-right: 1px solid var(--line); display: flex; gap: 6px; align-items: center; overflow: hidden; }
+.tab .tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .x { flex: none; }
+.tab.add { flex: none; padding: 6px 14px; }
 .tab.on { background: var(--bg); color: var(--acc); }
+.tabmenu { position: fixed; z-index: 20; min-width: 148px; padding: 4px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.tabmenu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; padding: 5px 12px; }
+.tabmenu button:hover:not(:disabled) { background: var(--bg); color: var(--acc); }
 .bar { display: flex; gap: 6px; align-items: center; padding: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); flex: none; }
 .bar input:not([type]) { padding: 3px 8px; }
 .grow { flex: 1; min-width: 200px; }

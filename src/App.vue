@@ -5,6 +5,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { formatAction } from './formatAction'
+import { planTabClose, type TabCloseHow } from './tabClose'
 import { normalizeThemeMode, resolveIsLight, toNativeTheme, type ThemeMode } from './theme'
 
 type Row = { index: number; key: string | null; kind: string; start: number; preview: string }
@@ -23,6 +24,7 @@ const ROW = 22
 // ---------- 多语言:文案表。值可以是字符串,也可以是带参数的函数 ----------
 const zh = {
   ungrouped: '未分组', blank: '新标签',
+  closeThis: '关闭当前标签', closeRight: '关闭右侧标签', closeLeft: '关闭左侧标签', closeAll: '关闭所有标签',
   reqGroups: '请求分组', renameGroup: '重命名分组', groupName: '分组名称', addGroup: '新增分组', settings: '设置',
   delGroupTip: '删除分组(组内请求移到「未分组」)', edit: '修改', del: '删除',
   delReq: (name: string) => `删除请求「${name}」?`, editReq: '修改请求', reqName: '请求名称',
@@ -54,6 +56,7 @@ const zh = {
 }
 const en: typeof zh = {
   ungrouped: 'Ungrouped', blank: 'New tab',
+  closeThis: 'Close this tab', closeRight: 'Close tabs to the right', closeLeft: 'Close tabs to the left', closeAll: 'Close all tabs',
   reqGroups: 'Request groups', renameGroup: 'Rename group', groupName: 'Group name', addGroup: 'New group', settings: 'Settings',
   delGroupTip: 'Delete group (requests move to "Ungrouped")', edit: 'Edit', del: 'Delete',
   delReq: (name: string) => `Delete request "${name}"?`, editReq: 'Edit request', reqName: 'Request name',
@@ -110,12 +113,32 @@ function blankTab(): Tab {
 function makeNode(row: Row, depth: number): Node { // 与原型一致:前两层(根和它的直接子项)默认展开
   return reactive({ row, depth, children: null, more: true, open: depth < 2, loading: false }) }
 function newTab() { tabs.value.push(blankTab()); switchTo(tabs.value.length - 1) }
-async function closeTab(i: number) {
-  const t = tabs.value[i]
-  if (t.docId) invoke('close_document', { id: t.docId }).catch(() => {})
-  tabs.value.splice(i, 1)
+const tabMenu = ref<{ i: number; x: number; y: number } | null>(null)
+const tabMenuEl = ref<HTMLElement | null>(null)
+function openTabMenu(e: MouseEvent, i: number) {
+  tabMenu.value = { i, x: e.clientX, y: e.clientY }
+  nextTick(() => {
+    const el = tabMenuEl.value
+    if (!el || tabMenu.value?.i !== i) return
+    tabMenu.value = {
+      i,
+      x: Math.max(4, Math.min(e.clientX, window.innerWidth - el.offsetWidth - 4)),
+      y: Math.max(4, Math.min(e.clientY, window.innerHeight - el.offsetHeight - 4)),
+    }
+  })
+}
+/** 关掉一批标签并释放对应文档。一个都不剩时补一个空标签。 */
+function applyTabClose(i: number, how: TabCloseHow) {
+  tabMenu.value = null
+  const plan = planTabClose(tabs.value.length, cur.value, i, how)
+  if (!plan.remove.length) return
+  const gone = plan.remove.map(k => tabs.value[k])
+  for (let n = gone.length - 1; n >= 0; n--) tabs.value.splice(plan.remove[n], 1)
+  for (const t of gone) if (t.docId) invoke('close_document', { id: t.docId }).catch(() => {})
   if (!tabs.value.length) return newTab()
-  switchTo(Math.min(i, tabs.value.length - 1))
+  // 关掉的是当前标签时要重建视图;只关掉旁边的标签时,当前这份内容不动
+  if (how === 'one' || plan.remove.includes(cur.value)) switchTo(plan.cur)
+  else cur.value = plan.cur
 }
 // 启动时就放一个空标签,保证任何一次渲染都有当前标签
 tabs.value.push(blankTab())
@@ -606,7 +629,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="app" @click="showSettings = false">
+  <div class="app" @click="showSettings = false; tabMenu = null" @contextmenu="tabMenu = null">
     <!-- 左侧:请求分组 -->
     <aside class="side">
       <h4>{{ tr.reqGroups }}</h4>
@@ -634,10 +657,10 @@ onMounted(async () => {
     <main class="main">
       <!-- 标签页 -->
       <div class="tabs">
-        <div v-for="(t, i) in tabs" :key="i" class="tab" :class="{ on: i === cur }" @click="switchTo(i)">
-          {{ t.title || tr.blank }} <span class="x" @click.stop="closeTab(i)">×</span>
+        <div v-for="(t, i) in tabs" :key="i" class="tab" :class="{ on: i === cur }" :title="t.title || tr.blank" @click="switchTo(i)" @contextmenu.prevent.stop="openTabMenu($event, i)">
+          <span class="tn">{{ t.title || tr.blank }}</span><span class="x" @click.stop="applyTabClose(i, 'one')">×</span>
         </div>
-        <div class="tab" @click="newTab">＋</div>
+        <div class="tab add" @click="newTab">＋</div>
       </div>
 
       <!-- 格式化、复制、发请求、保存请求与搜索 -->
@@ -702,6 +725,13 @@ onMounted(async () => {
         <button class="gh" title="https://github.com/tangwan/Jsonic" @click="openHome"><svg width="30" height="30" viewBox="0 0 16 16" fill="currentColor" aria-label="GitHub"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></button>
       </div>
     </main>
+
+    <div v-if="tabMenu" ref="tabMenuEl" class="tabmenu" :style="{ left: tabMenu.x + 'px', top: tabMenu.y + 'px' }" @click.stop @contextmenu.prevent>
+      <button @click="applyTabClose(tabMenu.i, 'one')">{{ tr.closeThis }}</button>
+      <button :disabled="tabMenu.i >= tabs.length - 1" @click="applyTabClose(tabMenu.i, 'right')">{{ tr.closeRight }}</button>
+      <button :disabled="tabMenu.i === 0" @click="applyTabClose(tabMenu.i, 'left')">{{ tr.closeLeft }}</button>
+      <button @click="applyTabClose(tabMenu.i, 'all')">{{ tr.closeAll }}</button>
+    </div>
 
     <!-- 弹窗 -->
     <div class="modal" :class="{ show: modal.show }" @click.self="modal.show = false"><div class="box">
