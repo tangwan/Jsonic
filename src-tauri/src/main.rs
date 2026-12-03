@@ -440,18 +440,28 @@ fn copy_node(
 
 /// 项目主页,「关于」里的 GitHub 图标点开的就是它。
 const HOME: &str = "https://github.com/tangwan/Jsonic";
-/// 各系统「用默认浏览器打开一个地址」的命令。Windows 的 `start` 第一个带引号的参数会被当成窗口标题,所以先给一个空的。
-#[cfg(target_os = "windows")]
-const OPEN_HOME: (&str, [&str; 4]) = ("cmd", ["/C", "start", "", HOME]);
-#[cfg(not(target_os = "windows"))]
-const OPEN_HOME: (&str, [&str; 1]) = (
-    if cfg!(target_os = "macos") {
-        "open"
+/// 最新 release 页面。GitHub 会把它转到当前最新的那一条。
+const RELEASE: &str = "https://github.com/tangwan/Jsonic/releases/latest";
+
+/// 用系统默认浏览器打开地址。Windows 的 `start` 第一个带引号的参数会被当成窗口标题,所以先给一个空的。
+fn open_in_browser(url: &str) -> Result<(), String> {
+    let (program, prefix): (&str, &[&str]) = if cfg!(target_os = "windows") {
+        ("cmd", &["/C", "start", ""])
+    } else if cfg!(target_os = "macos") {
+        ("open", &[])
     } else {
-        "xdg-open"
-    },
-    [HOME],
-);
+        ("xdg-open", &[])
+    };
+    let status = std::process::Command::new(program)
+        .args(prefix)
+        .arg(url)
+        .status()
+        .map_err(|e| format!("无法打开浏览器: {e}"))?;
+    if !status.success() {
+        return Err("无法打开浏览器".into());
+    }
+    Ok(())
+}
 
 /// 应用版本号。
 #[tauri::command]
@@ -462,14 +472,13 @@ fn app_version() -> &'static str {
 /// 用系统浏览器打开项目主页。
 #[tauri::command]
 fn open_home() -> Result<(), String> {
-    let status = std::process::Command::new(OPEN_HOME.0)
-        .args(OPEN_HOME.1)
-        .status()
-        .map_err(|e| format!("无法打开浏览器: {e}"))?;
-    if !status.success() {
-        return Err("无法打开浏览器".into());
-    }
-    Ok(())
+    open_in_browser(HOME)
+}
+
+/// 用系统浏览器打开 GitHub 最新 release 页面。
+#[tauri::command]
+fn open_release() -> Result<(), String> {
+    open_in_browser(RELEASE)
 }
 
 /// 把前端报的错追加到日志文件,窗口空白时用来定位原因.
@@ -554,6 +563,7 @@ fn main() {
             doc_format,
             copy_node,
             open_home,
+            open_release,
             app_version,
             close_document,
             store_load,

@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0">
-  <img src="https://img.shields.io/badge/version-0.3.0-orange" alt="Version 0.3.0">
+  <img src="https://img.shields.io/badge/version-0.4.0-orange" alt="Version 0.4.0">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue" alt="Platforms: macOS and Windows">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="Built with Rust and Tauri 2">
 </p>
