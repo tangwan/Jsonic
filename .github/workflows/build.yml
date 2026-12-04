@@ -1,12 +1,12 @@
-# Jsonic 打包:在 GitHub 的 macOS 和 Windows 虚拟机上各编译一次。
+# Jsonic 打包:在 GitHub 的 macOS、Windows 和 Linux 虚拟机上编译各平台安装包。
 #
 # 两种触发方式:
 # - 推送 `v` 开头的 tag(例如 v0.1.0):自动创建同名 Release,把安装包原样上传,可以直接下载;
-# - 在 Actions 页面手动运行:只编译,产物作为构建附件上传,用来确认两个平台都能出包。
+# - 在 Actions 页面手动运行:只编译,产物作为构建附件上传,用来确认各平台都能出包。
 #   构建附件在 GitHub 下载时固定是一个 zip,想拿到原样的安装包要走 tag 这条路。
 #
-# Release 只由最后的 release 这一个任务创建:两个平台的任务各自去建的话,后到的会把
-# 自动生成的更新说明再追加一遍,Release 里就会出现两行 Changelog。
+# Release 只由最后的 release 这一个任务创建:多个平台的任务各自去建的话,后到的会把
+# 自动生成的更新说明再追加一遍,Release 里就会出现多行 Changelog。
 #
 # @author tangwan
 # created on 2026-11-29
@@ -29,17 +29,38 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-15 的虚拟机是 Apple 芯片,打出来的包只能在 Apple 芯片的 Mac 上运行
+          # macos-15 的虚拟机是 Apple 芯片,打出来的包给 Apple Silicon Mac 用
           - name: macOS (Apple Silicon)
             os: macos-15
             artifact: macos-apple-silicon
+            target: ''
+            args: ''
             files: target/release/bundle/dmg/*.dmg
+          # 同样在 macos-15 上交叉编译 Intel(x86_64) 包,不依赖即将退场的 Intel runner
+          - name: macOS (Intel)
+            os: macos-15
+            artifact: macos-intel
+            target: x86_64-apple-darwin
+            args: '-- --target x86_64-apple-darwin'
+            files: target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
           - name: Windows
             os: windows-latest
             artifact: windows
+            target: ''
+            args: ''
             files: |
               target/release/bundle/msi/*.msi
               target/release/bundle/nsis/*.exe
+          # 用 ubuntu-22.04(较低 glibc)编译,打出的 deb / rpm / AppImage 可在主流发行版通用
+          - name: Linux (x86_64)
+            os: ubuntu-22.04
+            artifact: linux-x64
+            target: ''
+            args: ''
+            files: |
+              target/release/bundle/deb/*.deb
+              target/release/bundle/rpm/*.rpm
+              target/release/bundle/appimage/*.AppImage
 
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +70,26 @@ jobs:
           node-version: 22
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: 安装交叉编译目标
+        if: matrix.target != ''
+        run: rustup target add ${{ matrix.target }}
+
+      - name: 安装 Linux 系统依赖
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
 
       # 出问题时先从日志里确认芯片架构,Apple 芯片的包必须是在 arm64 上编出来的
       - name: 环境信息
@@ -74,8 +115,13 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # tauri build 会先执行 tauri.conf.json 里的 beforeBuildCommand(打包前端),再编译并打包
+      # Linux 打包 AppImage 时,linuxdeploy 在新版系统库上 strip 常失败(Cargo release 本身已 strip=true),
+      # 且 CI 容器一般没有 FUSE,需要 NO_STRIP 和 APPIMAGE_EXTRACT_AND_RUN
       - name: 编译并打包
-        run: npm run tauri build
+        env:
+          NO_STRIP: true
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: npm run tauri build ${{ matrix.args }}
 
       # 产物在仓库根目录的 target 下,不在 src-tauri 里。构建中转用,zip 只是 GitHub 存附件的方式
       - name: 上传构建附件
@@ -85,7 +131,7 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
-  # 等两个平台都编完,再由这一个任务统一创建 Release 并上传安装包
+  # 等所有平台都编完,再由这一个任务统一创建 Release 并上传安装包
   release:
     name: Release
     needs: build
@@ -99,13 +145,14 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # 上传附件时会保留 target/release/bundle 下面的子目录(msi/、nsis/),
-      # 解压后安装包在 dist/msi、dist/nsis 里面,先都挪到 dist 根下
+      # 上传附件时会保留 target/release/bundle 下面的子目录(msi/、nsis/、deb/、rpm/、appimage/),
+      # 解压后安装包在子目录里面,先都挪到 dist 根下并清掉空目录
       - name: 把安装包挪到同一层并检查齐全
         run: |
-          find dist -mindepth 2 -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' \) -exec mv -t dist/ {} +
+          find dist -mindepth 2 -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec mv -t dist/ {} +
+          find dist -mindepth 1 -type d -empty -delete
           ls -la dist
-          ls dist/*.dmg dist/*.msi dist/*.exe > /dev/null
+          ls dist/*_aarch64.dmg dist/*_x64.dmg dist/*.msi dist/*.exe dist/*.deb dist/*.rpm dist/*.AppImage > /dev/null
 
       - name: 创建 Release 并上传
         uses: softprops/action-gh-release@v2

@@ -1,10 +1,12 @@
 <!-- Jsonic 主界面:分组侧栏、多标签、JSON 树(按页加载)、搜索、请求栏、设置 @author tangwan created on 2026-11-28 -->
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { formatAction } from './formatAction'
+import { tabKeyAction, type TabKeyAction } from './tabKey'
 import { planTabClose, type TabCloseHow } from './tabClose'
 import { isNewerVersion } from './version'
 import { normalizeThemeMode, resolveIsLight, toNativeTheme, type ThemeMode } from './theme'
@@ -24,7 +26,8 @@ const PAGE = 200
 const ROW = 22
 // ---------- 多语言:文案表。值可以是字符串,也可以是带参数的函数 ----------
 const zh = {
-  ungrouped: '未分组', blank: '新标签',
+  ungrouped: '未分组', blank: '新标签', newTabMac: '新建标签（⌘N）', newTabWin: '新建标签（Ctrl+N）',
+  closeTabMac: '关闭标签（⌘W）', closeTabWin: '关闭标签（Ctrl+W）',
   closeThis: '关闭当前标签', closeRight: '关闭右侧标签', closeLeft: '关闭左侧标签', closeAll: '关闭所有标签',
   reqGroups: '请求分组', renameGroup: '重命名分组', groupName: '分组名称', addGroup: '新增分组', settings: '设置',
   delGroupTip: '删除分组(组内请求移到「未分组」)', edit: '修改', del: '删除',
@@ -56,7 +59,8 @@ const zh = {
   askNeedInput: '请先在输入区输入 http(s) 地址,或粘贴 curl 命令', saveCurl: '保存 curl 请求', saveGET: '保存 GET 请求',
 }
 const en: typeof zh = {
-  ungrouped: 'Ungrouped', blank: 'New tab',
+  ungrouped: 'Ungrouped', blank: 'New tab', newTabMac: 'New tab (⌘N)', newTabWin: 'New tab (Ctrl+N)',
+  closeTabMac: 'Close tab (⌘W)', closeTabWin: 'Close tab (Ctrl+W)',
   closeThis: 'Close this tab', closeRight: 'Close tabs to the right', closeLeft: 'Close tabs to the left', closeAll: 'Close all tabs',
   reqGroups: 'Request groups', renameGroup: 'Rename group', groupName: 'Group name', addGroup: 'New group', settings: 'Settings',
   delGroupTip: 'Delete group (requests move to "Ungrouped")', edit: 'Edit', del: 'Delete',
@@ -113,7 +117,27 @@ function blankTab(): Tab {
 }
 function makeNode(row: Row, depth: number): Node { // 与原型一致:前两层(根和它的直接子项)默认展开
   return reactive({ row, depth, children: null, more: true, open: depth < 2, loading: false }) }
-function newTab() { tabs.value.push(blankTab()); switchTo(tabs.value.length - 1) }
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+function newTab() {
+  tabs.value.push(blankTab())
+  switchTo(tabs.value.length - 1)
+  void nextTick(() => inputEl.value?.focus())
+}
+const isMac = /Mac|iPhone|iPad/i.test(navigator.platform)
+const newTabTitle = computed(() => isMac ? tr.value.newTabMac : tr.value.newTabWin)
+const closeTabTitle = computed(() => isMac ? tr.value.closeTabMac : tr.value.closeTabWin)
+function handleTabAction(action: TabKeyAction) {
+  if (modal.show) return
+  if (action === 'new') newTab()
+  else applyTabClose(cur.value, 'one')
+}
+function onWindowKey(e: KeyboardEvent) {
+  const action = tabKeyAction(e, isMac)
+  if (!action) return
+  // 弹窗打开时也阻止默认行为,避免 Ctrl+N/W 触发 WebView 关窗或新开窗口
+  e.preventDefault()
+  handleTabAction(action)
+}
 const tabMenu = ref<{ i: number; x: number; y: number } | null>(null)
 const tabMenuEl = ref<HTMLElement | null>(null)
 function openTabMenu(e: MouseEvent, i: number) {
@@ -613,8 +637,17 @@ sysDark.addEventListener('change', () => {
 // 给自动化验证用的调试入口:只读地暴露内部状态,不影响功能
 ;(window as any).__jsonicDebug = { tabs, cur, countNodes, rebuild }
 
+let unlistenTabAction: UnlistenFn | null = null
+
 // ---------- 启动 ----------
 onMounted(async () => {
+  // 捕获阶段监听,避免输入区或 WebView 默认快捷键抢先消费 Ctrl+N / Ctrl+W
+  addEventListener('keydown', onWindowKey, true)
+  try {
+    unlistenTabAction = await listen<TabKeyAction>('tab-action', ({ payload }) => {
+      if (payload === 'new' || payload === 'close') handleTabAction(payload)
+    })
+  } catch { /* 非 Tauri 环境没有原生菜单事件 */ }
   try { Object.assign(settings, JSON.parse(localStorage.getItem('jsonic-settings') || '{}')) } catch { /* 配置损坏则用默认值 */ }
   settings.mode = normalizeThemeMode(settings.mode)
   if (!ACCENTS.includes(settings.acc)) settings.acc = ACCENTS[0]
@@ -640,6 +673,10 @@ onMounted(async () => {
     stop()
     new ResizeObserver(e => { height.value = e[0].contentRect.height }).observe(el)
   }, { flush: 'post' })
+})
+onUnmounted(() => {
+  removeEventListener('keydown', onWindowKey, true)
+  unlistenTabAction?.()
 })
 </script>
 
@@ -673,9 +710,9 @@ onMounted(async () => {
       <!-- 标签页 -->
       <div class="tabs">
         <div v-for="(t, i) in tabs" :key="i" class="tab" :class="{ on: i === cur }" :title="t.title || tr.blank" @click="switchTo(i)" @contextmenu.prevent.stop="openTabMenu($event, i)">
-          <span class="tn">{{ t.title || tr.blank }}</span><span class="x" @click.stop="applyTabClose(i, 'one')">×</span>
+          <span class="tn">{{ t.title || tr.blank }}</span><span class="x" :title="closeTabTitle" @click.stop="applyTabClose(i, 'one')">×</span>
         </div>
-        <div class="tab add" @click="newTab">＋</div>
+        <div class="tab add" :title="newTabTitle" @click="newTab">＋</div>
       </div>
 
       <!-- 格式化、复制、发请求、保存请求与搜索 -->
@@ -696,7 +733,7 @@ onMounted(async () => {
 
       <!-- 输入区与 JSON 树 -->
       <div ref="splitEl" class="split">
-        <textarea :style="{ flex: 'none', width: split + '%' }" :value="tab?.input" @input="tab && (tab.input = ($event.target as HTMLTextAreaElement).value)" @paste="setTimeout(() => pasteOpen(), 0)" spellcheck="false" :placeholder="tr.inputPh"></textarea>
+        <textarea ref="inputEl" :style="{ flex: 'none', width: split + '%' }" :value="tab?.input" @input="tab && (tab.input = ($event.target as HTMLTextAreaElement).value)" @paste="setTimeout(() => pasteOpen(), 0)" spellcheck="false" :placeholder="tr.inputPh"></textarea>
         <div class="splitter" :title="tr.splitTip" @pointerdown="startDrag"></div>
         <section class="pane">
           <pre v-if="tab?.compact !== null" class="raw">{{ tab.compact }}<span class="dim">

@@ -1,4 +1,4 @@
-// Jsonic 本机启动与编译打包脚本(macOS / Windows 通用,依赖 Node)。
+// Jsonic 本机启动与编译打包脚本(macOS / Windows / Linux 通用,依赖 Node)。
 //
 // 用法:
 //   node scripts/app.mjs check             只检查工具链,不构建
@@ -100,7 +100,7 @@ if (command === 'build') {
       // 只报安装包;.app 是目录,不单独列出
       if (name.endsWith('.app')) continue
       if (statSync(full).isDirectory()) walk(full)
-      else if (/\.(dmg|msi|exe)$/.test(name)) files.push(full)
+      else if (/\.(dmg|msi|exe|deb|rpm|AppImage)$/.test(name)) files.push(full)
     }
   }
   step('产物')

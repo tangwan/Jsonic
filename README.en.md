@@ -8,12 +8,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0">
-  <img src="https://img.shields.io/badge/version-0.4.0-orange" alt="Version 0.4.0">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue" alt="Platforms: macOS and Windows">
+  <img src="https://img.shields.io/badge/version-0.5.0-orange" alt="Version 0.5.0">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue" alt="Platforms: macOS, Windows and Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="Built with Rust and Tauri 2">
 </p>
 
-![Jsonic interface preview (dark theme, sample data, English UI): request groups and Settings on the left sidebar; tabs and a single-row toolbar on top with Format, Unescape, Minify, Collapse, Expand, Copy, Send request, Save request and the search box; the input pane on the left and the expanded JSON tree on the right showing both match highlights and the bordered current match; the bottom status bar aligns with the sidebar footer and shows search progress, file name and size](./assets/readme/screenshot-dark.en.png)
+![Jsonic interface preview (dark theme, sample data, English UI): request groups and Settings on the left sidebar; equal-width tabs and a single-row toolbar on top with Format, Unescape, Minify, Collapse, Expand, Copy, Send request, Save request and the search box; the input pane on the left and the expanded JSON tree on the right showing both match highlights and the bordered current match; the bottom status bar aligns with the sidebar footer and shows search progress, file name and size](./assets/readme/screenshot-dark.en.png)
 
 ## What it is
 
@@ -58,23 +58,25 @@ At the core is a read-only JSON scanner in [crates/jsonic-core](crates/jsonic-co
 - **Minify**: switch the result area to a single-line view. Nothing goes to the clipboard. The single-line view previews only the first 64 KB.
 - **Copy**: write the formatted JSON to the clipboard. In the single-line view it copies the complete single-line result instead. Results up to 50 MB go to the clipboard; larger ones are saved to a file only.
 - **Copy one node**: rest the mouse on the row of an object or array for 1 second and a "Copy" button appears at the end of the row. Click it to copy that node's complete JSON. You do not need to expand it first.
-- **UI**: English / Simplified Chinese switch, multiple tabs with per-tab status messages, dark / light / follow system (with native window title bar sync), 5 accent colors, a draggable splitter, and the last window size is remembered. The version number and the project homepage are in Settings.
+- **UI**: English / Simplified Chinese switch, multiple tabs (with per-tab status messages, `⌘N` / `Ctrl+N` to open a new tab, `⌘W` / `Ctrl+W` to close the current tab, and a context menu to close tabs in bulk), dark / light / follow system (with native window title bar sync), 5 accent colors, a draggable splitter, and the last window size is remembered. On launch, it checks GitHub for newer releases and highlights updates in Settings, alongside the version number and project homepage.
 
 ## Install
 
 Download the installer from [Releases](https://github.com/tangwan/Jsonic/releases/latest):
 
-- **macOS (Apple Silicon)**: `.dmg`. There is no installer for Intel Macs.
+- **macOS**: `*_aarch64.dmg` for Apple Silicon, or `*_x64.dmg` for Intel Macs.
 - **Windows**: the `.msi` or `.exe` installer.
+- **Linux (x86_64)**: `.deb` (Debian / Ubuntu), `.rpm` (Fedora / RHEL), or `.AppImage` (universal; mark executable and run directly).
 
-The installers are not signed, so both systems block the first launch:
+The macOS and Windows installers are not signed, so both systems block the first launch:
 
 - macOS: after dragging Jsonic into Applications, run `xattr -dr com.apple.quarantine /Applications/Jsonic.app` in Terminal to clear the quarantine attribute, then open it normally.
 - Windows: when "Windows protected your PC" appears, click "More info" and then "Run anyway".
+- Linux AppImage: run `chmod +x Jsonic_*.AppImage` first, then launch it.
 
 ## Build from source
 
-**Prerequisites**: install [Rust](https://rustup.rs/) and [Node.js](https://nodejs.org/) (npm is included). macOS needs the Xcode command line tools. Windows needs Visual Studio C++ build tools and WebView2.
+**Prerequisites**: install [Rust](https://rustup.rs/) and [Node.js](https://nodejs.org/) (npm is included). macOS needs the Xcode command line tools. Windows needs Visual Studio C++ build tools and WebView2. Linux (Debian / Ubuntu) needs Tauri 2 build dependencies such as `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libxdo-dev`, and `libssl-dev`.
 
 ```bash
 git clone https://github.com/tangwan/Jsonic.git
@@ -88,7 +90,7 @@ cd Jsonic
 
 On Windows, double-click `build.bat` and `start.bat` instead. They do the same thing.
 
-After packaging, the macOS installer is under `target/release/bundle/dmg/`. Run the `.sh` scripts from a terminal; double-clicking opens them in an editor.
+After packaging, installers are placed under `target/release/bundle/` by format (`dmg/` on macOS, `msi/` and `nsis/` on Windows, and `deb/`, `rpm/`, `appimage/` on Linux). Run the `.sh` scripts from a terminal; double-clicking opens them in an editor.
 
 ## Known limitations
 

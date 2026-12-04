@@ -8,12 +8,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="许可证 Apache-2.0">
-  <img src="https://img.shields.io/badge/version-0.4.0-orange" alt="版本 0.4.0">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue" alt="平台:macOS 与 Windows">
+  <img src="https://img.shields.io/badge/version-0.5.0-orange" alt="版本 0.5.0">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue" alt="平台:macOS、Windows 与 Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="基于 Rust 和 Tauri 2 构建">
 </p>
 
-![Jsonic 界面预览(深色主题,示例数据):左侧是请求分组侧栏与设置入口;顶部一行是标签页与工具栏,依次是格式化、去转义、压缩、折叠、展开、复制、发送请求、保存请求和搜索框;中间左侧为输入区,右侧为展开后的 JSON 树,展示普通搜索命中与带主题色边框的当前命中高亮;底部状态栏与侧栏底栏齐平,显示搜索进度、文件名和大小](./assets/readme/screenshot-dark.png)
+![Jsonic 界面预览(深色主题,示例数据):左侧是请求分组侧栏与设置入口;顶部一行是等宽多标签栏与单行工具栏,依次是格式化、去转义、压缩、折叠、展开、复制、发送请求、保存请求和搜索框;中间左侧为输入区,右侧为展开后的 JSON 树,展示普通搜索命中与带主题色边框的当前命中高亮;底部状态栏与侧栏底栏齐平,显示搜索进度、文件名和大小](./assets/readme/screenshot-dark.png)
 
 ## 它是什么
 
@@ -58,23 +58,25 @@ Jsonic 是一个桌面端的 JSON 查看与格式化工具。把一段 JSON 粘�
 - **压缩**:把结果区换成单行视图,不写剪贴板。单行视图只预览开头 64 KB。
 - **复制**:把格式化后的 JSON 写进剪贴板;单行视图下复制的是完整的单行结果。结果不超过 50 MB 时进剪贴板,更大的只保存到文件。
 - **复制单个节点**:鼠标在某个对象或数组那一行上停 1 秒,行尾出现「复制」,点它只复制这一个节点的完整 JSON,不需要先展开。
-- **界面**:简体中文 / 英文切换、多标签(各标签独立状态提示)、深色 / 浅色 / 跟随系统(原生窗口标题栏同步跟随)、5 种主题色、可拖动的分割线,会记住上次的窗口大小。设置里能查看版本号和项目主页。
+- **界面**:简体中文 / 英文切换、多标签(各标签独立状态提示,支持 `⌘N` / `Ctrl+N` 新建标签、`⌘W` / `Ctrl+W` 关闭当前标签以及标签右键批量关闭)、深色 / 浅色 / 跟随系统(原生窗口标题栏同步跟随)、5 种主题色、可拖动的分割线,会记住上次的窗口大小。启动时会自动检查 GitHub 是否有新版本并在设置里提示,设置中也能查看版本号与项目主页。
 
 ## 安装
 
 到 [Releases](https://github.com/tangwan/Jsonic/releases/latest) 下载安装包:
 
-- **macOS(Apple 芯片)**:`.dmg`。没有 Intel 芯片 Mac 的安装包。
+- **macOS**:Apple 芯片下载 `*_aarch64.dmg`,Intel 芯片下载 `*_x64.dmg`。
 - **Windows**:`.msi` 或 `.exe` 安装程序。
+- **Linux (x86_64)**:`.deb`(Debian / Ubuntu)、`.rpm`(Fedora / RHEL)或 `.AppImage`(通用,赋予可执行权限后直接运行)。
 
-安装包没有签名,两个系统第一次打开都会拦截:
+macOS 与 Windows 安装包没有签名,第一次打开会被系统拦截:
 
 - macOS:将 Jsonic 拖进「应用程序」后,在终端执行 `xattr -dr com.apple.quarantine /Applications/Jsonic.app` 清除隔离属性,再正常打开。
 - Windows:出现「已保护你的电脑」时,点「更多信息」,再点「仍要运行」。
+- Linux AppImage:先执行 `chmod +x Jsonic_*.AppImage`,再运行。
 
 ## 从源码构建
 
-**准备环境**:安装 [Rust](https://rustup.rs/) 和 [Node.js](https://nodejs.org/)(自带 npm)。macOS 需要 Xcode 命令行工具;Windows 需要 Visual Studio 的 C++ 生成工具和 WebView2。
+**准备环境**:安装 [Rust](https://rustup.rs/) 和 [Node.js](https://nodejs.org/)(自带 npm)。macOS 需要 Xcode 命令行工具;Windows 需要 Visual Studio 的 C++ 生成工具和 WebView2;Linux(Debian / Ubuntu)需要 `libwebkit2gtk-4.1-dev`、`libayatana-appindicator3-dev`、`librsvg2-dev`、`patchelf`、`libxdo-dev`、`libssl-dev` 等 Tauri 2 构建依赖。
 
 ```bash
 git clone https://github.com/tangwan/Jsonic.git
@@ -88,7 +90,7 @@ cd Jsonic
 
 Windows 上双击 `build.bat` 和 `start.bat`,作用相同。
 
-打包完成后,macOS 的安装包在 `target/release/bundle/dmg/` 下。`.sh` 脚本要在终端里执行,双击会用编辑器打开。
+打包完成后,安装包在 `target/release/bundle/` 下对应格式的子目录里(macOS 在 `dmg/`,Windows 在 `msi/` 与 `nsis/`,Linux 在 `deb/`、`rpm/` 与 `appimage/`)。`.sh` 脚本要在终端里执行,双击会用编辑器打开。
 
 ## 已知限制
 

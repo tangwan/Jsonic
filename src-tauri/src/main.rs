@@ -443,14 +443,24 @@ const HOME: &str = "https://github.com/tangwan/Jsonic";
 /// 最新 release 页面。GitHub 会把它转到当前最新的那一条。
 const RELEASE: &str = "https://github.com/tangwan/Jsonic/releases/latest";
 
-/// 用系统默认浏览器打开地址。Windows 的 `start` 第一个带引号的参数会被当成窗口标题,所以先给一个空的。
+/// 用系统默认浏览器打开地址。
+/// Windows 的 `start` 第一个带引号的参数会被当成窗口标题,所以先给一个空的;
+/// Linux 上用 `spawn` 非阻塞启动,避免 `xdg-open` 阻塞主线程,并在 AppImage 环境下移除
+/// 注入的 `LD_LIBRARY_PATH`,防止系统浏览器加载到不兼容的动态库。
 fn open_in_browser(url: &str) -> Result<(), String> {
+    if cfg!(target_os = "linux") {
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(url);
+        if std::env::var_os("APPIMAGE").is_some() {
+            cmd.env_remove("LD_LIBRARY_PATH");
+        }
+        cmd.spawn().map_err(|e| format!("无法打开浏览器: {e}"))?;
+        return Ok(());
+    }
     let (program, prefix): (&str, &[&str]) = if cfg!(target_os = "windows") {
         ("cmd", &["/C", "start", ""])
-    } else if cfg!(target_os = "macos") {
-        ("open", &[])
     } else {
-        ("xdg-open", &[])
+        ("open", &[])
     };
     let status = std::process::Command::new(program)
         .args(prefix)
@@ -539,13 +549,70 @@ fn store_save(app: AppHandle, name: String, value: Value) -> Result<(), String> 
     std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
+/// macOS 原生菜单:接管 ⌘N(新建标签)和 ⌘W(关闭当前标签),避免默认菜单拦截 ⌘W 直接关窗,
+/// 同时保留标准编辑菜单(复制/粘贴/撤销/全选等)使输入框快捷键正常工作。
+#[cfg(target_os = "macos")]
+fn build_macos_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+    let app_menu = SubmenuBuilder::new(app, app.package_info().name.clone())
+        .about(None)
+        .separator()
+        .services()
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()?;
+    let new_tab = MenuItemBuilder::with_id("tab-new", "New Tab")
+        .accelerator("CmdOrCtrl+N")
+        .build(app)?;
+    let close_tab = MenuItemBuilder::with_id("tab-close", "Close Tab")
+        .accelerator("CmdOrCtrl+W")
+        .build(app)?;
+    let file_menu = SubmenuBuilder::new(app, "File")
+        .item(&new_tab)
+        .item(&close_tab)
+        .build()?;
+    let edit_menu = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+    let window_menu = SubmenuBuilder::new(app, "Window")
+        .minimize()
+        .item(&PredefinedMenuItem::maximize(app, None)?)
+        .separator()
+        .fullscreen()
+        .build()?;
+    Menu::with_items(app, &[&app_menu, &file_menu, &edit_menu, &window_menu])
+}
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         // 记住上次的窗口大小和位置:关闭时保存,下次启动时恢复。
         // 必须注册在这里而不是 setup 里:主窗口在 setup 执行之前就已创建,
         // 放在 setup 里插件就收不到「窗口已就绪」,退出时什么都存不下来
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_window_state::Builder::default().build());
+
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(build_macos_menu).on_menu_event(|app, event| {
+        use tauri::Emitter;
+        let action = match event.id().as_ref() {
+            "tab-new" => "new",
+            "tab-close" => "close",
+            _ => return,
+        };
+        let _ = app.emit("tab-action", action);
+    });
+
+    builder
         .manage(Mutex::new(Docs {
             next_id: 1,
             maps: HashMap::new(),
