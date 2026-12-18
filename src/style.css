@@ -57,7 +57,7 @@ input[type='checkbox'] { accent-color: var(--acc); }
 /* 标签页与工具栏:标签均分宽度,不出现横向滚动;加号固定宽度,始终可点 */
 .tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; overflow: hidden; }
 .tab { flex: 1 1 0; min-width: 0; padding: 6px 8px; cursor: pointer; border-right: 1px solid var(--line); display: flex; gap: 6px; align-items: center; overflow: hidden; }
-.tab .tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab .x { flex: none; }
 .tab.add { flex: none; padding: 6px 14px; }
 .tab.on { background: var(--bg); color: var(--acc); }

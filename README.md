@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="许可证 Apache-2.0">
-  <img src="https://img.shields.io/badge/version-0.5.0-orange" alt="版本 0.5.0">
+  <img src="https://img.shields.io/badge/version-0.6.0-orange" alt="版本 0.6.0">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue" alt="平台:macOS、Windows 与 Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%202-orange" alt="基于 Rust 和 Tauri 2 构建">
 </p>
